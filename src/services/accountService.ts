@@ -5,6 +5,8 @@ import { AppError } from '../errors/AppError';
 import { DatabaseError, PoolClient } from 'pg';
 import type { CustomerSignupInput, OwnerSignupInput, CourierSignupInput } from '../schemas/signupSchema';
 import { importOsmPlace, createManualRestaurant } from './restaurantImportService';
+import { sendMailInBackground } from '../mail/mailer';
+import { activationEmail } from '../mail/templates';
 
 interface CreatedUser{
     id: string;
@@ -38,7 +40,8 @@ async function registerAccount(
                 return userCreate;
             }, 'system', reason);
 
-           console.log(`Activation link: ${process.env.FRONTEND_URL}/activate#token=${token}`);
+           // After the commit, not awaited (see mailer.ts)
+           sendMailInBackground(activationEmail(user.email, token), 'activation');
            return user;
     }
     catch(err){
@@ -138,13 +141,13 @@ async function activateAccount(token: string): Promise<string>{
 // this to find out who has an account. The old links stop working (one live activation link at a time).
 async function resendActivation(email: string): Promise<void> {
     const token = generateToken();
-    const sent = await withTransaction(async (client) => {
-        const { rows } = await client.query<{ id: string }>(
-            `SELECT id FROM users WHERE lower(email) = lower($1) AND status = 'pending_activation' FOR UPDATE`,
+    const sentTo = await withTransaction(async (client) => {
+        const { rows } = await client.query<{ id: string; email: string }>(
+            `SELECT id, email FROM users WHERE lower(email) = lower($1) AND status = 'pending_activation' FOR UPDATE`,
             [email],
         );
         const user = rows[0];
-        if (!user) return false;
+        if (!user) return null;
         await client.query(
             `UPDATE email_tokens SET revoked_at = now()
               WHERE user_id = $1 AND type = 'activation' AND used_at IS NULL AND revoked_at IS NULL`,
@@ -155,10 +158,10 @@ async function resendActivation(email: string): Promise<void> {
              VALUES ($1, 'activation', $2, NOW() + INTERVAL '24 hours')`,
             [user.id, hashToken(token)],
         );
-        return true;
+        return user.email;
     }, 'system', 'activation link resent');
-    if (sent) {
-        console.log(`Activation link: ${process.env.FRONTEND_URL}/activate#token=${token}`);
+    if (sentTo) {
+        sendMailInBackground(activationEmail(sentTo, token), 'activation resend');
     }
 }
 

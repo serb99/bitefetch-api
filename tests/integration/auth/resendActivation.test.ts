@@ -1,5 +1,6 @@
 import { api, lastActivationToken } from '../../helpers/http';
 import { createUser } from '../../helpers/users';
+import { getSentMails } from '../../../src/mail/mailer';
 
 // POST /account-activations/resend { email }.
 // Always 202 with the same message: nobody can find out which emails have an account.
@@ -23,15 +24,15 @@ it('a pending account gets a new link that works; the old one stops working', as
     expect((await api().post('/account-activations').send({ token: newToken })).body.status).toBe('active');
 });
 
-it('the same 202 for an unknown email and an active account, and no link is printed', async () => {
+it('the same 202 for an unknown email and an active account, and no mail is sent', async () => {
     const active = await createUser();
-    const before = (console.log as jest.Mock).mock.calls.length;
+    const before = getSentMails().length;
     const unknown = await resend('nobody@example.com');
     const known = await resend(active.email);
     expect(unknown.status).toBe(202);
     expect(known.status).toBe(202);
     expect(known.body).toEqual(unknown.body);
-    expect((console.log as jest.Mock).mock.calls.length).toBe(before);
+    expect(getSentMails().length).toBe(before);
 });
 
 it('400 for a missing or malformed email', async () => {

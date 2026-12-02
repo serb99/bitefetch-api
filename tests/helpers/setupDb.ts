@@ -1,6 +1,7 @@
 import { pool, assertTestDatabase, resetAccountTables } from './db';
 import { clearSettingsCache } from '../../src/services/settingsService';
 import { closeRateLimitStore } from '../../src/middleware/rateLimitStore';
+import { clearSentMails } from '../../src/mail/mailer';
 
 beforeAll(async () => {
     await assertTestDatabase();
@@ -12,8 +13,9 @@ beforeAll(async () => {
 beforeEach(async () => {
     await resetAccountTables();
     clearSettingsCache();
-    // Activation and reset links are only printed. Silence them and keep them readable
-    // through the mock (see lastActivationToken / lastResetToken in ./http).
+    // Mails land in memory (MAIL_TRANSPORT=memory); each test starts with an empty inbox
+    // (see lastActivationToken / lastResetToken in ./http).
+    clearSentMails();
     jest.spyOn(console, 'log').mockImplementation(() => {});
 });
 

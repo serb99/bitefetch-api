@@ -11,6 +11,8 @@ process.env.RATE_LIMIT_DISABLED = 'true';
 // They expire with their window (an hour at most).
 process.env.RATE_LIMIT_PREFIX = `rl-test-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 process.env.FRONTEND_URL = 'http://localhost:8080';
+// Nothing leaves the test process: mails land in mailer.getSentMails().
+process.env.MAIL_TRANSPORT = 'memory';
 // No 1.1 s gap between (mocked) Nominatim calls; osmSearch.test.ts checks the throttle separately.
 process.env.OSM_MIN_GAP_MS = '0';
 // Same for the (mocked) OSRM routing calls.

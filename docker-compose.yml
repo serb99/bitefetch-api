@@ -14,3 +14,19 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
+  # Dev inbox: catches every mail the API sends, sends nothing out. Inbox: http://localhost:8025
+  # No volume: mails are gone when the container is recreated.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: bitefetch-mailpit
+    # 127.0.0.1 only, like Redis: no auth, nobody else should use it
+    ports:
+      - "127.0.0.1:1025:1025"   # SMTP (the API sends here)
+      - "127.0.0.1:8025:8025"   # web inbox
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5

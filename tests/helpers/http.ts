@@ -1,6 +1,7 @@
 import request from 'supertest';
 import type { Response } from 'supertest';
 import { app } from '../../src/app';
+import { getSentMails } from '../../src/mail/mailer';
 
 function api() {
     return request(app);
@@ -48,20 +49,21 @@ function logout(token?: string) {
     return token === undefined ? req : req.set('Cookie', `refreshToken=${token}`);
 }
 
+// The links come from the mails "sent" in this test (MAIL_TRANSPORT=memory, cleared by setupDb before each test).
 // Read the token of the latest one.
-const ACTIVATION_LINK = /Activation link: \S*#token=([A-Za-z0-9_-]+)/;
-const RESET_LINK = /Password reset link: \S*#token=([A-Za-z0-9_-]+)/;
+const ACTIVATION_LINK = /\/activate#token=([A-Za-z0-9_-]+)/;
+const RESET_LINK = /\/reset-password#token=([A-Za-z0-9_-]+)/;
 
 function printedTokens(pattern: RegExp): string[] {
-    return jest.mocked(console.log).mock.calls
-        .map((args) => String(args[0]).match(pattern))
+    return getSentMails()
+        .map((mail) => mail.text.match(pattern))
         .filter((match): match is RegExpMatchArray => match !== null)
         .map((match) => match[1]);
 }
 
 function lastPrintedToken(pattern: RegExp): string {
     const tokens = printedTokens(pattern);
-    if (tokens.length === 0) throw new Error(`No link matching ${pattern} was printed`);
+    if (tokens.length === 0) throw new Error(`No mail with a link matching ${pattern} was sent`);
     return tokens[tokens.length - 1];
 }
 

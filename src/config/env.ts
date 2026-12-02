@@ -5,6 +5,7 @@ const REQUIRED_ENV = [
     'FRONTEND_URL',            // the links in the activation / reset / chat emails
     'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET',
     'REDIS_URL',
+    'SMTP_HOST', 'SMTP_PORT', 'MAIL_FROM',   // SMTP_USER / SMTP_PASS optional (Mailpit has no login)
 ] as const;
 
 // Empty or only spaces counts as missing (a `KEY=` line in .env)

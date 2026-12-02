@@ -135,8 +135,15 @@ FRONTEND_URL (nginx address, http://localhost:8080 in dev), OSM_USER_AGENT, OSM_
 OSRM_BASE_URL (default https://router.project-osrm.org), OSRM_MIN_GAP_MS, RATE_LIMIT_DISABLED, LOG_LEVEL, NODE_ENV,
 STRIPE_SECRET_KEY (required; must start with sk_test_ outside production), STRIPE_WEBHOOK_SECRET (required; whsec_ from `stripe listen`),
 REDIS_URL (required by the API and the worker since M10a; redis://127.0.0.1:6379, the bitefetch-redis container from docker-compose.yml).
+MAIL_TRANSPORT (smtp | memory; tests set memory), SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (both optional: Mailpit has no
+login), MAIL_FROM. Dev: Mailpit (docker-compose, 127.0.0.1:1025, inbox http://localhost:8025, dev.ps1 starts it when SMTP_HOST
+is local). Production: Brevo (smtp-relay.brevo.com:587, SMTP login + key; MAIL_FROM = a verified Brevo sender).
 Required at startup (src/config/requiredEnv.ts, imported first by server.ts and worker.ts; one message lists every missing
-name): DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET, FRONTEND_URL, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, REDIS_URL.
+name): DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET, FRONTEND_URL, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, REDIS_URL,
+SMTP_HOST, SMTP_PORT, MAIL_FROM.
+Email (M14, 2026-12-02): src/mail/mailer.ts (nodemailer; sendMailInBackground after the commit, not awaited; failures logged
+with the kind, never the mail) + src/mail/templates.ts (activation, password reset, chat reply; text + escaped html). Tests read
+the links from getSentMails() (tests/helpers/http.ts). Unit tests: tests/unit/mailer, tests/unit/mailTemplates.
 
 # Current state
 

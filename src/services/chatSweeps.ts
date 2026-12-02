@@ -1,6 +1,8 @@
 import { pool } from '../database/pool';
 import { withTransaction } from '../database/transaction';
 import { getNumberSettings } from './settingsService';
+import { sendMailInBackground } from '../mail/mailer';
+import { chatReplyEmail } from '../mail/templates';
 
 const BATCH = 100;
 
@@ -46,7 +48,8 @@ async function closeExpiredConversations(): Promise<number> {
 // Chat (worker job chat-reply-email): a staff reply the customer has not read after chat_reply_email_after_s
 // → one email "you have a reply", at most one per conversation per chat_reply_email_every_s
 // (conversations.last_reply_email_at). The mark and the selection are one statement, so two workers never
-// send the same email twice. There is no mail server yet: like the activation links, the email is printed.
+// send the same email twice. Sent in the background (mailer.ts): a failed send is logged, not retried (the mark
+// is already set; the next one can go out after chat_reply_email_every_s).
 async function sendReplyEmails(): Promise<number> {
     const s = await getNumberSettings(['chat_reply_email_after_s', 'chat_reply_email_every_s'] as const);
     const { rows } = await pool.query<{ id: string; type: string; email: string; orderCode: string | null }>(
@@ -74,8 +77,7 @@ async function sendReplyEmails(): Promise<number> {
         [s.chat_reply_email_after_s, s.chat_reply_email_every_s, BATCH],
     );
     for (const row of rows) {
-        const about = row.type === 'order' ? `the restaurant answered about order ${row.orderCode}` : 'support answered you';
-        console.log(`Reply email to ${row.email}: ${about}. Open it: ${process.env.FRONTEND_URL}/chats/${row.id}`);
+        sendMailInBackground(chatReplyEmail(row.email, row.id, row.type === 'order' ? row.orderCode : null), 'chat reply');
     }
     return rows.length;
 }

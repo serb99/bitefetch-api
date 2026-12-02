@@ -5,17 +5,18 @@ import { createAdmin } from '../../helpers/unhappy';
 import { ageMessages, conversationRow, endOrder, markRead, orderChat, resolve, send, supportChat } from '../../helpers/chat';
 import { closeExpiredConversations, sendReplyEmails } from '../../../src/services/chatSweeps';
 import { JOBS } from '../../../src/jobs/jobList';
+import { getSentMails } from '../../../src/mail/mailer';
 
 // Worker jobs: closing chats (order chats 24 h after the order ended, support chats 7 days after resolved)
-// and the unread-reply email (after 10 min, at most once per hour per conversation). The email is printed
-// (console.log, mocked in every test by setupDb), like the activation links.
+// and the unread-reply email (after 10 min, at most once per hour per conversation). The email lands in the
+// memory transport (MAIL_TRANSPORT=memory, emptied before each test by setupDb).
 
 beforeEach(() => {
     mockRoute(3001);
 });
 
 function printedEmails(): string[] {
-    return (console.log as jest.Mock).mock.calls.map((args) => String(args[0])).filter((line) => line.startsWith('Reply email'));
+    return getSentMails().map((mail) => `${mail.to}: ${mail.subject}`);
 }
 
 describe('chat-close (C5)', () => {
@@ -75,7 +76,7 @@ describe('chat-reply-email', () => {
         await ageMessages(conversationId, 11 * 60);
 
         expect(await sendReplyEmails()).toBe(1);
-        expect(printedEmails()).toEqual([expect.stringContaining(`Reply email to ${customer.user.email}: the restaurant answered about order BF-`)]);
+        expect(printedEmails()).toEqual([expect.stringContaining(`${customer.user.email}: New reply about order BF-`)]);
         expect((await conversationRow(conversationId)).last_reply_email_at).not.toBeNull();
 
         await send(owner, conversationId, 'Almost there');
@@ -122,7 +123,7 @@ describe('chat-reply-email', () => {
         await setUserStatus(suspended.customer.user.id, 'suspended');
 
         expect(await sendReplyEmails()).toBe(1);
-        expect(printedEmails()).toEqual([expect.stringContaining(`${support.customer.user.email}: support answered you`)]);
+        expect(printedEmails()).toEqual([`${support.customer.user.email}: New reply from BiteFetch support`]);
     });
 
     it('both jobs are in the worker job list', () => {

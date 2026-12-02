@@ -4,13 +4,15 @@ import { withTransaction } from '../database/transaction';
 import { generateToken, hashToken } from '../utils/tokens';
 import type { RequestResetInput, ConfirmResetInput } from '../schemas/passwordResetSchema';
 import { AppError } from '../errors/AppError';
+import { sendMailInBackground } from '../mail/mailer';
+import { passwordResetEmail } from '../mail/templates';
 
 const invalidResetToken = () => 
     new AppError(400, 'INVALID_OR_EXPIRED_TOKEN', 'Invalid or expired reset token');
 
 async function requestPasswordReset(input: RequestResetInput): Promise<void>{
     const result = await pool.query(
-        `SELECT id, status FROM users WHERE lower(email) = $1`,
+        `SELECT id, email, status FROM users WHERE lower(email) = $1`,
         [input.email]
     );
     const user = result.rows[0];
@@ -37,8 +39,8 @@ async function requestPasswordReset(input: RequestResetInput): Promise<void>{
         );
     }, 'system', 'password reset requested');
 
-    // Development only: there's no mailer yet, so print the link.
-    console.log(`Password reset link: ${process.env.FRONTEND_URL}/reset-password#token=${token}`);
+    // After the commit, not awaited (see mailer.ts): the 202 takes the same time for a known and an unknown email.
+    sendMailInBackground(passwordResetEmail(user.email, token), 'password reset');
 }
 
 async function confirmPasswordReset(input: ConfirmResetInput): Promise<void>{
