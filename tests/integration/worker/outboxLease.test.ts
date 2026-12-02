@@ -5,7 +5,7 @@ import { orderRow, outboxRows } from '../../helpers/payments';
 import { createCourier, deliver, pickedUpOrder, setPosition } from '../../helpers/dispatch';
 import { processPaymentOutbox } from '../../../src/services/paymentOutbox';
 
-// M8 DoD: "killing and restarting the worker mid-run loses no events and double-processes none".
+// DoD: "killing and restarting the worker mid-run loses no events and double-processes none".
 // A worker claims an outbox row (attempts + 1, hidden for the 120 s lease) and dies before marking it done.
 // After the lease, the next worker takes the row again, and the money is still taken exactly once.
 

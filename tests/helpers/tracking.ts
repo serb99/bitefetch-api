@@ -1,7 +1,7 @@
 import { api } from './http';
 
-// M7b: the customer's live courier map (GET /orders/:id/tracking and GET /orders/:id/route).
-// Like the M7 helpers, every test here assumes mockRoute(3001) was called (OSRM is never called for real).
+// The customer's live courier map (GET /orders/:id/tracking and GET /orders/:id/route).
+// Like the helpers, every test here assumes mockRoute(3001) was called (OSRM is never called for real).
 
 type Headers = { Authorization: string };
 

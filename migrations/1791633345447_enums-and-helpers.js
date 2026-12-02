@@ -49,7 +49,8 @@ exports.up = (pgm) => {
 };
 
 exports.down = (pgm) =>{
-    pgm.dropFunction('set_updated_at', []);
+    // ifExists: migration 10 (triggers) re-creates this function and its down already drops it
+    pgm.dropFunction('set_updated_at', [], { ifExists: true });
     for (const name of Object.keys(ENUMS).reverse()){
         pgm.dropType(name);
     }

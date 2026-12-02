@@ -1,5 +1,5 @@
 /**
- * Robot runner (M9b): drives the BiteFetch robot couriers robot1..robot6 through the public API.
+ * Robot runner: drives the BiteFetch robot couriers robot1..robot6 through the public API.
  * It never decides WHO works: the worker (job robot-start) puts a robot online at the restaurant of a robot order
  * and the dispatch offers it the order. This process only notices "my robot is online and has work", then
  * accepts, drives, picks up and delivers, and puts the robot offline again (scripts/lib/courierBot, managed mode).

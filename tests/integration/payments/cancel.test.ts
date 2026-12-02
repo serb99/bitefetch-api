@@ -82,7 +82,7 @@ describe('T5: POST /orders/:id/cancel while pending_payment', () => {
 });
 
 describe('T5: refusals', () => {
-    // M6 changed this: once placed, the same endpoint is T9 (customer_cancelled, no cart restore).
+    // Changed this: once placed, the same endpoint is a customer cancel (customer_cancelled, no cart restore).
     // The 409 ORDER_NOT_CANCELLABLE cases moved to accepted / ready_for_pickup: restaurantOrders/customerCancel.test.ts.
     it('once placed it is no longer T5: cancelled as customer_cancelled, and the cart stays empty', async () => {
         const { order, customer, piId } = await pendingOrder();

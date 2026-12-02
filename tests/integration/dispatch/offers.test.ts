@@ -10,7 +10,7 @@ import {
     currentOffer, acceptOffer, declineOffer, passOfferDeadline, type Courier,
 } from '../../helpers/dispatch';
 
-// M7 S3 (decline) and S5 (accept), and what a courier sees before saying yes (decision J: no customer data).
+// Decline and accept, and what a courier sees before saying yes (decision J: no customer data).
 
 beforeEach(() => {
     mockRoute(3001);

@@ -9,7 +9,7 @@ import {
     readyOrder, offersFor, pendingOfferOf, profileRow, positionRows, setPosition,
 } from '../../helpers/dispatch';
 
-// M7: who may use the courier endpoints, position reporting, going online and offline.
+// Who may use the courier endpoints, position reporting, going online and offline.
 
 beforeEach(() => {
     mockRoute(3001);

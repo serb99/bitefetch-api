@@ -6,7 +6,9 @@ type PaymentOutboxRow = {
     id: string;
     topic: 'payment.void' | 'payment.capture';
     orderId: string;
-    payload: { paymentIntentId?: string };
+    // attemptOffset (admin retry-capture): the attempts the order already used, so the Stripe key goes on
+    // from there (:4, :5...) instead of restarting at :1 and replaying the old failed answer
+    payload: { paymentIntentId?: string; attemptOffset?: number };
     attempts: number;
 };
 
@@ -49,7 +51,7 @@ async function runRow(row: PaymentOutboxRow): Promise<void>{
         let note: string | null = null;
         if (row.topic === 'payment.void') {
             await voidPayment(row.orderId, paymentIntentId, row.attempts);
-        } else if ((await capturePayment(row.orderId, paymentIntentId, row.attempts)) === 'gave_up'){
+        } else if ((await capturePayment(row.orderId, paymentIntentId, row.attempts + (row.payload.attemptOffset ?? 0), row.payload.attemptOffset ?? 0)) === 'gave_up'){
             note = 'Gave up: capture_failed incident opened';
         }
 

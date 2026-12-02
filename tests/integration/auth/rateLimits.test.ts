@@ -32,6 +32,12 @@ describe('signupLimiter (5 per hour per IP)', () => {
 
         expectLimited(res);
         expect(await countRows('users')).toBe(5);
+
+        // One counter for every kind of signup: owners and couriers from this IP are refused too
+        // (the limiter runs before validation, so even an incomplete body gets 429)
+        expectLimited(await api().post('/couriers').send({ email: 'signup7@example.com' }));
+        expectLimited(await api().post('/restaurant-owners').send({ email: 'signup8@example.com' }));
+        expect(await countRows('users')).toBe(5);
     });
 });
 

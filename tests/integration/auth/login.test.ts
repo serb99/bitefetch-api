@@ -121,8 +121,10 @@ describe('POST /sessions (login)', () => {
         const res = await loginRequest({ email: other.email, password: other.password });
 
         expect(res.status).toBe(403);
+        // A rejected account also gets the admin's reason (null here: the fixture sets none)
+        const details = status === 'rejected' ? { status, reason: null } : { status };
         expect(res.body).toEqual({
-            error: { code: 'ACCOUNT_NOT_ACTIVE', message: 'Account is not active', details: { status } },
+            error: { code: 'ACCOUNT_NOT_ACTIVE', message: 'Account is not active', details },
         });
         expect(refreshCookieLine(res)).toBeUndefined();
         expect(await countRows('refresh_tokens')).toBe(0);

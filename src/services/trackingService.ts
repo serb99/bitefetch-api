@@ -24,7 +24,7 @@ type OrderTracking = {
     courier: {
         firstName: string;
         vehicleType: VehicleType;
-        isRobot: boolean;                   // M9b: "Robot courier R1 is bringing your order, meet it at the street"
+        isRobot: boolean;                   // "Robot courier is bringing your order, meet it at the street"
         position: CourierPosition | null;   // null: the courier never sent one
     } | null;
 };

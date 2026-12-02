@@ -1,8 +1,10 @@
 import 'dotenv/config';
+import './config/requiredEnv';   // Stop at once, with one message, when a required variable is missing
 import { pool } from './database/pool';
 import { logger } from './logger';
 import { startJob, type Job } from './jobs/jobRunner';
 import { JOBS } from './jobs/jobList';
+import { startEventRelay, type EventRelay } from './realtime/eventRelay';
 
 const HEALTH_EVERY_MS = 60_000;
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -11,6 +13,7 @@ const STUCK_AFTER_INTERVALS = 5;
 
 const startedAt = Date.now();
 let jobs: Job[] = [];
+let relay: EventRelay | undefined;
 let healthTimer: NodeJS.Timeout | undefined;
 let shuttingDown = false;
 
@@ -23,6 +26,9 @@ function logHealth(): void {
             logger.warn({ job: stats.name, silentMs, lastStartedAt: stats.lastStartedAt }, 'Job looks stuck');
         }
     }
+    if (relay && !relay.stats.listening) {
+        logger.warn('Event relay is not listening: live updates are paused until the database connection is back');
+    }
     logger.info(
         {
             uptimeS: Math.round((now - startedAt) / 1000),
@@ -34,6 +40,7 @@ function logHealth(): void {
                 lastDurationMs: stats.lastDurationMs,
                 lastError: stats.lastError,
             })),
+            relay: relay?.stats,
         },
         'Worker health'
     );
@@ -45,7 +52,11 @@ async function shutdown(signal: string): Promise<void> {
     logger.info({ signal }, 'Worker stopping: waiting for running passes');
     clearInterval(healthTimer);
 
-    const allStopped = Promise.all(jobs.map((job) => job.stop())).then(() => 'stopped' as const);
+    // Jobs first: a pass that commits while stopping still produces notifications, and the relay
+    // should still be listening to forward them. Then the relay (LISTEN connection, then Redis).
+    const allStopped = Promise.all(jobs.map((job) => job.stop()))
+        .then(() => relay?.stop())
+        .then(() => 'stopped' as const);
     const tooSlow = new Promise<'timeout'>((resolve) => {
         setTimeout(() => resolve('timeout'), SHUTDOWN_TIMEOUT_MS).unref();
     });
@@ -65,6 +76,10 @@ async function shutdown(signal: string): Promise<void> {
 async function main(): Promise<void> {
     // Fail fast with a clear message instead of every job failing every few seconds
     await pool.query('SELECT 1');
+
+    // Before the jobs: their first changes already produce notifications. Redis or the LISTEN
+    // connection not reachable → this throws and the worker does not start (see the .catch below).
+    relay = await startEventRelay();
 
     jobs = JOBS.map((definition) => startJob(definition));
     healthTimer = setInterval(logHealth, HEALTH_EVERY_MS);

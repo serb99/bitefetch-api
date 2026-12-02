@@ -133,4 +133,33 @@ async function activateAccount(token: string): Promise<string>{
     }, 'system', 'account activation');
 }
 
-export { signupCustomer, signupOwner, signupCourier, activateAccount };
+// A new activation link for an account still pending_activation.
+// The answer is always the same (202), whether the email exists, is active already or is unknown: nobody can use
+// this to find out who has an account. The old links stop working (one live activation link at a time).
+async function resendActivation(email: string): Promise<void> {
+    const token = generateToken();
+    const sent = await withTransaction(async (client) => {
+        const { rows } = await client.query<{ id: string }>(
+            `SELECT id FROM users WHERE lower(email) = lower($1) AND status = 'pending_activation' FOR UPDATE`,
+            [email],
+        );
+        const user = rows[0];
+        if (!user) return false;
+        await client.query(
+            `UPDATE email_tokens SET revoked_at = now()
+              WHERE user_id = $1 AND type = 'activation' AND used_at IS NULL AND revoked_at IS NULL`,
+            [user.id],
+        );
+        await client.query(
+            `INSERT INTO email_tokens (user_id, type, token_hash, expires_at)
+             VALUES ($1, 'activation', $2, NOW() + INTERVAL '24 hours')`,
+            [user.id, hashToken(token)],
+        );
+        return true;
+    }, 'system', 'activation link resent');
+    if (sent) {
+        console.log(`Activation link: ${process.env.FRONTEND_URL}/activate#token=${token}`);
+    }
+}
+
+export { signupCustomer, signupOwner, signupCourier, activateAccount, resendActivation };

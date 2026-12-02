@@ -41,7 +41,7 @@ type OrderView = {
     cancelNote: string | null;        // free text given with the cancel or reject
     // the web shows Cancel while the courier search failed (no_courier and nobody assigned)
     dispatchState: 'not_started' | 'searching' | 'no_courier' | 'assigned';
-    deliveryMode: DeliveryMode;       // M9b: chosen at checkout (human courier or BiteFetch robot)
+    deliveryMode: DeliveryMode;       // Chosen at checkout (human courier or BiteFetch robot)
     createdAt: Date;
 };
 

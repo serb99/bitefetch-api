@@ -212,7 +212,7 @@ BEGIN
     SELECT id FROM admin_audit_log WHERE at < now() - interval '24 months' LIMIT p_batch);
   GET DIAGNOSTICS n = ROW_COUNT; target := 'admin_audit_log'; deleted := n; RETURN NEXT;
 
-  -- A4: accounts never activated within 7 days (cascades to tokens, applications, history)
+  -- Accounts never activated within 7 days (cascades to tokens, applications, history)
   DELETE FROM users WHERE id IN (
     SELECT id FROM users
      WHERE status = 'pending_activation' AND created_at < now() - interval '7 days'

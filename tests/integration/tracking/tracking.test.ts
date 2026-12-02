@@ -9,7 +9,7 @@ import {
 } from '../../helpers/dispatch';
 import { getTracking } from '../../helpers/tracking';
 
-// M7b GET /orders/:id/tracking: polled every 3 s by the order page, database only.
+// GET /orders/:id/tracking: polled every 3 s by the order page, database only.
 // The courier is shown only while one is assigned AND the order is accepted / ready_for_pickup / picked_up.
 
 beforeEach(() => {

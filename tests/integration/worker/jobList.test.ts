@@ -1,10 +1,12 @@
 import { JOBS } from '../../../src/jobs/jobList';
 
-// M8: the list the worker starts. Names are what the health log shows, so they must be unique.
+// The list the worker starts. Names are what the health log shows, so they must be unique.
 
 it('every job of the system is listed once, with a positive interval', () => {
     expect(JOBS.map((job) => job.name).sort()).toEqual([
         'accept-timeout',
+        'chat-close',
+        'chat-reply-email',
         'courier-auto-offline',
         'dispatch',
         'incident-sweep',

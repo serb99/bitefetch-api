@@ -9,7 +9,7 @@ const SIGNUPS = {
     customer: { path: '/customers', body: { email: 'ana@example.com', password: PASSWORD, fullName: 'Ana Pop' } },
     restaurant_owner: {
         path: '/restaurant-owners',
-        // M3 shape: a manual restaurant (or osmId) and opening hours, like ownerBody() in signup.test.ts
+        // Shape: a manual restaurant (or osmId) and opening hours, like ownerBody() in signup.test.ts
         body: {
             email: 'owner@example.com', password: PASSWORD, fullName: 'Ion Pop',
             manualRestaurant: { name: 'Casa', address: 'Str. 1, Brasov', lat: 45.6427, lng: 25.5887 },

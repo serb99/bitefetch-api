@@ -1,5 +1,6 @@
 import { pool, assertTestDatabase, resetAccountTables } from './db';
 import { clearSettingsCache } from '../../src/services/settingsService';
+import { closeRateLimitStore } from '../../src/middleware/rateLimitStore';
 
 beforeAll(async () => {
     await assertTestDatabase();
@@ -21,5 +22,7 @@ afterEach(() => {
 });
 
 afterAll(async () => {
+    // The limiters' Redis client (opened only by files that turn the limits on), or Jest never exits
+    await closeRateLimitStore();
     await pool.end();
 });

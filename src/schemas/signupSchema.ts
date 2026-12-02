@@ -11,7 +11,7 @@ export const customerSignupSchema = z.object({
   phone: phoneRule.optional()
 });
 
-const manualRestaurantSchema = z.object({
+export const manualRestaurantSchema = z.object({
     name: z.string().trim().min(1).max(200),
     address: z.string().trim().min(1).max(300),
     phone: phoneRule.optional(),

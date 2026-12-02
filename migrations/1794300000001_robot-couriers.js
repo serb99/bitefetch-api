@@ -1,5 +1,5 @@
 /**
- * M9b robot couriers, step 2 of 2 (design: docs/design/notes/future-ideas.md #2).
+ * Robot couriers, step 2 of 2 (design: docs/design/notes/future-ideas.md #2).
  * - courier_profiles.is_robot: robot accounts (seed robot1..robot6), never real couriers.
  *   CHECK: is_robot exactly when the vehicle is a robot type, so a human can never get a robot vehicle or the reverse.
  * - orders.delivery_mode: what the customer chose at checkout. Existing orders become 'human' (the default).

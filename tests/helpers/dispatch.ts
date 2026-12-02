@@ -7,12 +7,12 @@ import { accept, placedOrderAt, ready, type Shop } from './restaurantOrders';
 import { getNumberSettings } from '../../src/services/settingsService';
 import { dispatchDueOrders } from '../../src/services/dispatchService';
 
-// M7: dispatch and courier delivery (S1-S5, T12, T13).
-// Every helper here assumes the caller has called mockRoute(3001) (OSRM), like the payment and M6 tests.
+// Dispatch and courier delivery.
+// Every helper here assumes the caller has called mockRoute(3001) (OSRM), like the payment and restaurant order tests.
 // createShop() puts the restaurant at BRASOV; addAddress() puts the customer 0.01° north (~1.1 km).
 
 type LatLng = { lat: number; lng: number };
-// robot / robot_car (M9b) create a robot account: is_robot is set from the vehicle (CHECK courier_profiles_robot_vehicle_check)
+// robot / robot_car create a robot account: is_robot is set from the vehicle (CHECK courier_profiles_robot_vehicle_check)
 type Vehicle = 'bike' | 'scooter' | 'car' | 'robot' | 'robot_car';
 type Headers = { Authorization: string };
 
@@ -146,7 +146,7 @@ async function readyOrder() {
     return { shop, ...(await readyOrderAt(shop)) };
 }
 
-// Accepted but NOT ready (T11 owner cancel is only allowed here), with the dispatch time already reached.
+// Accepted but NOT ready (owner cancel is only allowed here), with the dispatch time already reached.
 async function acceptedDueOrder() {
     const shop = await createShop();
     const placed = await placedOrderAt(shop);

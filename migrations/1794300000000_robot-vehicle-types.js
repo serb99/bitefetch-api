@@ -1,5 +1,5 @@
 /**
- * M9b robot couriers, step 1 of 2: the two robot vehicle types.
+ * Robot couriers, step 1 of 2: the two robot vehicle types.
  *   robot     = sidewalk robot (about 6 km/h, routes up to robot_max_distance_m)
  *   robot_car = autonomous car (car ETA x 1.25, longer routes)
  *

@@ -6,7 +6,7 @@ import { createUser } from '../../helpers/users';
 
 // The DB guard (orders_transition_guard, migration 9) against the transition table in
 // docs/design/notes/order-state-machine.md §2.1. Tested straight in SQL, so it also covers code paths
-// that do not exist yet (M7 courier, M11 admin): whatever the service does, Postgres refuses any other pair.
+// that do not exist yet (courier, admin): whatever the service does, Postgres refuses any other pair.
 
 const STATUSES = [
     'pending_payment', 'placed', 'accepted', 'ready_for_pickup', 'picked_up',
@@ -16,11 +16,11 @@ type Status = typeof STATUSES[number];
 
 // §2.1, by pair. Several T share a pair (the guard checks pairs, not actors).
 const ALLOWED: Record<Status, Status[]> = {
-    pending_payment: ['placed', 'expired', 'cancelled'],      // T3, T4, T5/T15
-    placed: ['accepted', 'rejected', 'cancelled'],             // T6, T7/T8, T9/T15
-    accepted: ['ready_for_pickup', 'picked_up', 'cancelled'],  // T10, T12/T16, T11/T15/T18
-    ready_for_pickup: ['picked_up', 'cancelled'],              // T12/T16, T14/T15/T18
-    picked_up: ['delivered', 'cancelled'],                     // T13/T17, T15
+    pending_payment: ['placed', 'expired', 'cancelled'],
+    placed: ['accepted', 'rejected', 'cancelled'],
+    accepted: ['ready_for_pickup', 'picked_up', 'cancelled'],
+    ready_for_pickup: ['picked_up', 'cancelled'],
+    picked_up: ['delivered', 'cancelled'],
     delivered: [],
     cancelled: [],
     rejected: [],

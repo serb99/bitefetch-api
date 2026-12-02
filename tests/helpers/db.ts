@@ -14,16 +14,22 @@ async function assertTestDatabase(): Promise<void> {
 // The catalog tables go first: restaurants.owner_id and applications.restaurant_id are
 // ON DELETE RESTRICT, so users cannot be deleted while a restaurant or application points at them.
 // Deleting restaurants cascades to restaurant_item_availability.
-// M4: orders and their children are RESTRICT on every side (orders are never deleted in the app),
+// Orders and their children are RESTRICT on every side (orders are never deleted in the app),
 // so they go before restaurants and users. Deleting users cascades to delivery_addresses and carts,
 // and carts cascade to cart_items.
-// M5: outbox and stripe_events have no foreign keys, but old rows would leak into the next test
+// Outbox and stripe_events have no foreign keys, but old rows would leak into the next test
 // (the outbox runner would pick them up). order_incidents points at orders (RESTRICT), so it goes first.
-// M6: order_offers points at orders and at the courier user (both RESTRICT), so it goes before both.
-// M7: order_cancel_requests points at orders and users (RESTRICT). courier_profiles.user_id is RESTRICT
+// Order_offers points at orders and at the courier user (both RESTRICT), so it goes before both.
+// Order_cancel_requests points at orders and users (RESTRICT). courier_profiles.user_id is RESTRICT
 // on users and courier_positions cascades from courier_profiles, so both go before users.
+// The chat tables point at orders, restaurants and users (RESTRICT), so they go first.
+// Admin_audit_log points at the admin user (RESTRICT): first too.
 async function resetAccountTables(): Promise<void> {
     await pool.query(`
+        DELETE FROM admin_audit_log;
+        DELETE FROM conversation_reads;
+        DELETE FROM messages;
+        DELETE FROM conversations;
         DELETE FROM order_offers;
         DELETE FROM order_cancel_requests;
         DELETE FROM courier_positions;

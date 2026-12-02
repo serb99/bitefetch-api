@@ -6,7 +6,7 @@ import { findCourierCandidates } from './courierSearch';
 import { dispatchOrderNow } from './dispatchService';
 import { robotVehicleFor, type RobotVehicle } from '../utils/deliveryEta';
 
-// M9b robot couriers (decisions A, E, F in the M9b notes). The worker DECIDES here which robot works:
+// Robot couriers (decisions A, E, F in the notes). The worker DECIDES here which robot works:
 // it puts the robot online with a position at the restaurant, and the normal dispatch offers it the order.
 // The robot runner (scripts/robotRunner.ts) only drives robots that are already online.
 

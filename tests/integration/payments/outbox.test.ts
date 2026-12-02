@@ -11,7 +11,7 @@ beforeEach(() => {
     mockRoute(3001);
 });
 
-// A cancelled order with its void row queued (T5).
+// A cancelled order with its void row queued.
 async function cancelledOrder() {
     const pending = await pendingOrder();
     await api().post(`/orders/${pending.order.id}/cancel`).set(pending.customer.headers);

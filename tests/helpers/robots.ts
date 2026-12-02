@@ -4,13 +4,13 @@ import { addAddress, createCustomer, getCart, setCartAddress, setItem, type Cust
 import { authorize, orderRow } from './payments';
 import { accept, ready, type Shop } from './restaurantOrders';
 
-// M9b: robot couriers. Like the other helpers, the caller mocks OSRM with mockRoute(distanceM): the mocked
+// Robot couriers. Like the other helpers, the caller mocks OSRM with mockRoute(distanceM): the mocked
 // distance decides the vehicle (sidewalk robot up to robot_max_distance_m 2000, robot car beyond) and the fees.
 // With the default fee settings: 1500 m → human 150, robot 75 (50% off); 3001 m → human 190, robot car 133 (30% off).
 
 type Headers = { Authorization: string };
 
-// POST /orders with a delivery mode. mode undefined → the field is left out (the pre-M9b body).
+// POST /orders with a delivery mode. mode undefined → the field is left out (the body from before robot delivery).
 function checkoutAs(customer: Customer, expectedTotalMinor: number, mode?: string, key = 'key-1') {
     const body: Record<string, unknown> = { expectedTotalMinor };
     if (mode !== undefined) body.deliveryMode = mode;

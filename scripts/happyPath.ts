@@ -1,5 +1,5 @@
 /**
- * Happy path, end to end through the real API (checkpoint D1):
+ * Happy path, end to end through the real API:
  * signup -> activate -> address -> cart -> checkout -> pay -> placed (webhook) -> accept -> ready
  * -> courier offer -> pickup -> delivered -> payment captured.
  *
@@ -8,9 +8,9 @@
  *   2. stripe listen --forward-to localhost:3000/webhooks/stripe   (the "placed" step waits for its webhook)
  *
  *   npm run happy-path
- *   npm run happy-path -- --runs 5                       checkpoint D1: five in a row
+ *   npm run happy-path -- --runs 5: five in a row
  *   npm run happy-path -- --owner ion@bitefetch.local    order from Pizza Napoli Centru instead
- *   npm run happy-path -- --mode robot                   M9b: a BiteFetch robot delivers (cheaper fee). Needs
+ *   npm run happy-path -- --mode robot: a BiteFetch robot delivers (cheaper fee). Needs
  *                                                        the worker and `npm run robots` too, and no human courier
  *
  * --courier EMAIL (default courier1, human mode only)   --speedup 20   --api URL (local only)
@@ -82,7 +82,7 @@ async function activate(api: ApiClient, userId: string): Promise<void> {
 
 type RunOptions = { apiUrl: string; ownerEmail: string; courierEmail: string; speedup: number; mode: DeliveryMode };
 
-// Human mode: our own courier bot goes online near the restaurant (before the checkout: the T1 guard needs a
+// Human mode: our own courier bot goes online near the restaurant (before the checkout: the guard needs a
 // fresh courier within 10 km). Robot mode: nothing here, the worker starts a robot and `npm run robots` drives it.
 // Returns a check for "has the courier stopped?" and the stop function.
 async function startCourier(

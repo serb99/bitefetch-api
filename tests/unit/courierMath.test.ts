@@ -2,7 +2,7 @@ import { distanceMeters } from '../../src/utils/geo';
 import { deliveryEtaSeconds } from '../../src/utils/deliveryEta';
 import { courierPositionSchema, declineOfferSchema } from '../../src/schemas/courierSchema';
 
-// M7 pure helpers: the haversine distance, the delivery ETA per vehicle and the position body rules.
+// Pure helpers: the haversine distance, the delivery ETA per vehicle and the position body rules.
 
 // One degree of a great circle on a sphere of radius 6 371 km.
 const ONE_DEGREE_M = (6_371_000 * Math.PI) / 180; // 111 194.93 m

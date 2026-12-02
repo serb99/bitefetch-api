@@ -15,7 +15,7 @@ exports.shorthands = undefined;
 
 exports.up = (pgm) => {
   pgm.sql(`
--- availability overrides must point to an item of the restaurant's own brand (D1)
+-- availability overrides must point to an item of the restaurant's own brand
 CREATE OR REPLACE FUNCTION check_availability_brand() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -101,19 +101,19 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM (VALUES
-      ('pending_payment',  'placed'),            -- T3
-      ('pending_payment',  'expired'),           -- T4
-      ('pending_payment',  'cancelled'),         -- T5, T15
-      ('placed',           'accepted'),          -- T6
-      ('placed',           'rejected'),          -- T7, T8
-      ('placed',           'cancelled'),         -- T9, T15
-      ('accepted',         'ready_for_pickup'),  -- T10
-      ('accepted',         'picked_up'),         -- T12, T16
-      ('accepted',         'cancelled'),         -- T11, T15, T18
-      ('ready_for_pickup', 'picked_up'),         -- T12, T16
-      ('ready_for_pickup', 'cancelled'),         -- T14, T15, T18
-      ('picked_up',        'delivered'),         -- T13, T17
-      ('picked_up',        'cancelled')          -- T15
+      ('pending_payment',  'placed'),            -- paid
+      ('pending_payment',  'expired'),           -- payment window over
+      ('pending_payment',  'cancelled'),         -- customer or admin cancels before paying
+      ('placed',           'accepted'),          -- restaurant accepts
+      ('placed',           'rejected'),          -- restaurant rejects, or the accept window ran out
+      ('placed',           'cancelled'),         -- customer or admin cancels
+      ('accepted',         'ready_for_pickup'),  -- food ready
+      ('accepted',         'picked_up'),         -- courier (or admin) picks up
+      ('accepted',         'cancelled'),         -- restaurant, admin, or customer after no_courier
+      ('ready_for_pickup', 'picked_up'),         -- courier (or admin) picks up
+      ('ready_for_pickup', 'cancelled'),         -- approved restaurant request, admin, or customer after no_courier
+      ('picked_up',        'delivered'),         -- courier (or admin) delivers
+      ('picked_up',        'cancelled')          -- admin cancels
     ) AS allowed(from_status, to_status)
     WHERE allowed.from_status = OLD.status::text AND allowed.to_status = NEW.status::text
   ) THEN

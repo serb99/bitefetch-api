@@ -1,0 +1,16 @@
+name: bitefetch
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: bitefetch-redis
+    # Bound to 127.0.0.1 only: Redis has no password here, so it must not be reachable from the network
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5

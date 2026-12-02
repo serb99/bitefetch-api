@@ -1,7 +1,7 @@
 import { discountedFeeMinor } from '../../src/utils/deliveryFee';
 import { deliveryEtaSeconds, robotVehicleFor } from '../../src/utils/deliveryEta';
 
-// M9b: the robot price and time, pure functions.
+// The robot price and time, pure functions.
 
 describe('discountedFeeMinor', () => {
     it.each([

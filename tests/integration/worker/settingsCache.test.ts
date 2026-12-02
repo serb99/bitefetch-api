@@ -2,7 +2,7 @@ import { pool } from '../../helpers/db';
 import { setSetting, restoreSettings } from '../../helpers/worker';
 import { getNumberSettings, clearSettingsCache } from '../../../src/services/settingsService';
 
-// M8 settings cache: the whole platform_settings table is kept 10 s per process, reloaded lazily,
+// Settings cache: the whole platform_settings table is kept 10 s per process, reloaded lazily,
 // one shared load for parallel callers, a failed load is not cached. setupDb clears the cache before each test.
 
 afterEach(restoreSettings);

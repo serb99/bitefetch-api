@@ -11,8 +11,8 @@ import {
     pendingOfferOf, acceptOffer, currentOrder, pickup, deliver, setPosition,
 } from '../../helpers/dispatch';
 
-// M7 T12 (pickup) and T13 (delivered → capture). Both check the STORED position: fresh and within
-// location_check_radius_m of the restaurant (T12) or of the delivery address (T13).
+// Pickup and delivery (delivered → capture). Both check the STORED position: fresh and within
+// location_check_radius_m of the restaurant or of the delivery address.
 
 beforeEach(() => {
     mockRoute(3001);
@@ -57,7 +57,7 @@ describe('POST /courier/orders/:id/pickup (T12)', () => {
         const row = await dispatchRow(orderId);
         expect(row.status).toBe('picked_up');
         expect(row.picked_up_at).not.toBeNull();
-        expect(row.ready_at).toEqual(before.ready_at); // already set by T10, kept
+        expect(row.ready_at).toEqual(before.ready_at); // already set when it was marked ready, kept
     });
 
     it('from accepted (the food is handed over before "ready" was pressed): ready_at is set too', async () => {

@@ -7,7 +7,7 @@ type SearchInput = {
     restaurantLat: number;
     restaurantLng: number;
     freshPositionS: number;
-    // M9b: null = a human order, only human couriers. Otherwise a robot order, only robots of THIS vehicle
+    // Null = a human order, only human couriers. Otherwise a robot order, only robots of THIS vehicle
     // (the one its fee was quoted for: a sidewalk robot never gets a 5 km route).
     robotVehicle: RobotVehicle | null;
 };
@@ -94,7 +94,7 @@ async function hasCourierNear(client: PoolClient, lat: number, lng: number, fres
                 AND p.received_at > now() - make_interval(secs => $7)
                 AND cp.availability = 'online'
                 AND u.status = 'active'
-                AND NOT cp.is_robot   -- robots never count for a human checkout (T1)
+                AND NOT cp.is_robot   -- robots never count for a human checkout (courier-nearby guard)
                 AND 2 * 6371000 * asin(sqrt(
                         power(sin(radians(p.lat - $1::float8) / 2), 2) +
                         cos(radians($1::float8)) * cos(radians(p.lat)) *

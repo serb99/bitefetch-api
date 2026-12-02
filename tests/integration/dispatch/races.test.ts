@@ -12,7 +12,7 @@ import {
     setPosition, passOfferDeadline,
 } from '../../helpers/dispatch';
 
-// M7: two actors at the same moment. Each race runs REPEAT times (the interleaving differs from run to run)
+// Two actors at the same moment. Each race runs REPEAT times (the interleaving differs from run to run)
 // and checks that exactly one side wins, the database matches the winner, and nothing fails with a deadlock
 // (40P01) or a 500. Lock order everywhere: courier's users row → order → offer.
 

@@ -7,8 +7,8 @@ import { ageOrder } from '../../helpers/worker';
 import { reconcilePendingPayments } from '../../../src/services/paymentReconciliation';
 import { getNumberSettings } from '../../../src/services/settingsService';
 
-// M8 reconciliation: pending_payment orders older than reconcile_after_s are checked at Stripe directly.
-// requires_capture → T3 (placed, same rules as the webhook), canceled → T4 (expired), anything else → untouched.
+// Reconciliation: pending_payment orders older than reconcile_after_s are checked at Stripe directly.
+// requires_capture → (placed, same rules as the webhook), canceled → (expired), anything else → untouched.
 
 let olderThanS: number;
 

@@ -5,3 +5,5 @@ docs/design/notes/future-ideas.md
 .vscode/settings.json
 dist/
 .claude/worktrees/
+docs/review/
+data/osm/

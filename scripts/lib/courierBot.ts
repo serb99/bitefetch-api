@@ -18,7 +18,7 @@ type BotOptions = {
     stopAfterDeliveries?: number;
     onDelivered?: () => void;        // the fleet uses it to stop everyone after the first delivery
     tickMs?: number;
-    // M9b robots: the WORKER put this courier online (with a position at the restaurant). The bot does not go
+    // Robots: the WORKER put this courier online (with a position at the restaurant). The bot does not go
     // online itself, does one job and stops (then goes offline) as soon as it has no order and no offer:
     // after the delivery, or when the order was cancelled.
     managed?: boolean;

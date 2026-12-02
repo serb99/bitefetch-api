@@ -99,7 +99,7 @@ type OwnerActiveOrder = {
       prepMinutes: number | null;
       estimatedReadyAt: Date | null;
       readyAt: Date | null;
-      cancelRequestPending: boolean;   // T14 step 1 sent, the admin has not decided yet
+      cancelRequestPending: boolean;   // Step 1 sent, the admin has not decided yet
       items: OwnerOrderItem[];
 };
 // The owner answered, so the "missed orders in a row" counter starts again

@@ -5,7 +5,7 @@ import { placedOrder } from '../../helpers/restaurantOrders';
 import { assignedOrder, createCourier, pickedUpOrder, setPosition } from '../../helpers/dispatch';
 import { fetchedUrls, getRoute } from '../../helpers/tracking';
 
-// M7b GET /orders/:id/route: the road for the current leg, asked once per leg by the web.
+// GET /orders/:id/route: the road for the current leg, asked once per leg by the web.
 // to_restaurant starts at the courier's stored position; to_customer is restaurant → delivery point
 // (cached since checkout). getRouteOrNull: null on no position, OSRM error, or no answer within 2.5 s.
 

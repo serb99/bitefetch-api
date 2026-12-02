@@ -140,14 +140,16 @@ async function markCaptureFailed(orderId: string, attempts: number, err: unknown
 }
 
 // Takes the held money. Called by the outbox runner
-async function capturePayment(orderId: string, paymentIntentId: string, attempt: number): Promise<CaptureResult>{
+// `attempt` numbers the Stripe key; `attemptOffset` (admin retry) is where this series started, so a manual
+// retry gets capture_auto_retries tries of its own before it gives up again.
+async function capturePayment(orderId: string, paymentIntentId: string, attempt: number, attemptOffset = 0): Promise<CaptureResult>{
     const settings = await getNumberSettings(['capture_auto_retries'] as const);
 
     try {
          await stripe.paymentIntents.capture(paymentIntentId, {}, { idempotencyKey: `order:${orderId}:capture:${attempt}` });
     } catch (err) {
         if (!(await isAlreadyInStatus(err, paymentIntentId, 'succeeded'))) {
-            if (attempt >= settings.capture_auto_retries) {
+            if (attempt - attemptOffset >= settings.capture_auto_retries) {
                 await markCaptureFailed(orderId, attempt, err);
                 return 'gave_up';
             }
@@ -163,6 +165,13 @@ async function capturePayment(orderId: string, paymentIntentId: string, attempt:
                 version = version + 1
           WHERE id = $1 AND status = 'delivered' AND payment_status IN ('authorized', 'capture_failed')`,
         [orderId, attempt]
+    );
+    // A capture that worked on a later (admin) retry closes the capture_failed incident it had opened
+    await pool.query(
+        `UPDATE order_incidents
+            SET resolved_at = now(), resolution_note = 'Captured on a later attempt'
+          WHERE order_id = $1 AND type = 'capture_failed' AND resolved_at IS NULL`,
+        [orderId]
     );
     return 'captured';
 }

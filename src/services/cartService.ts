@@ -31,7 +31,7 @@ type CartView = {
     delivery: DeliveryQuote | null;  // the human courier quote
     deliveryError: string | null;    // ADDRESS_OUT_OF_RANGE, NO_ROUTE or ROUTING_UNAVAILABLE (both modes)
     totalMinor: number | null;       // subtotal + human fee, only when the fee is known
-    // M9b: the robot option. null when the fee is unknown or robots are off (not a Stripe test key)
+    // The robot option. null when the fee is unknown or robots are off (not a Stripe test key)
     robotDelivery: RobotQuote | null;
     robotTotalMinor: number | null;  // subtotal + robot fee: what checkout with deliveryMode 'robot' expects
 };

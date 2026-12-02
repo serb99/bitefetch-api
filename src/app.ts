@@ -18,6 +18,7 @@ import { webhookRoutes } from './routes/webhookRoutes';
 import { ownerOrderRoutes } from './routes/ownerOrderRoutes';
 import { courierRoutes } from './routes/courierRoutes';
 import { adminRoutes } from './routes/adminRoutes';
+import { conversationRoutes, supportRoutes } from './routes/conversationRoutes';
 
 const app = express();
 
@@ -43,6 +44,8 @@ app.use('/me', meRoutes);
 app.use('/addresses', addressRoutes);
 app.use('/cart', cartRoutes);
 app.use('/orders', orderRoutes);
+app.use('/conversations', conversationRoutes);
+app.use('/support', supportRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

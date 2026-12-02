@@ -9,7 +9,7 @@ import {
     offersOf, pendingOfferOf, setOnline, setPosition, deliver, declineOffer, passOfferDeadline, makeSearchDue,
 } from '../../helpers/dispatch';
 
-// M7 S1 (start the search), S2 (offer or back off), S4 (offer expiry) and the kicks after a commit.
+// Starting the search, offering or backing off, offer expiry, and the kicks after a commit.
 // No timer runs in tests: dispatchDueOrders() and expireTimedOutOffers() are what the 2 s timer calls.
 
 beforeEach(() => {

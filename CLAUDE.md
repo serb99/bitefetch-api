@@ -21,7 +21,15 @@ Two separate repos: `bitefetch-api` (Node 22, Express 5, TypeScript, pg, Zod) an
 
 ## Endpoints (src/app.ts mounts src/routes/*)
 Paths as Express sees them; the browser calls them through nginx with an `/api` prefix.
-- Accounts: POST /customers, /restaurant-owners, /couriers, /account-activations
+- Accounts: POST /customers, /restaurant-owners, /couriers (signupLimiter 5/h per IP, one counter for all three), /account-activations,
+  /account-activations/resend { email } (always 202)
+- Account lifecycle (accountLifecycleService; email + password because rejected / waiting accounts cannot log in; loginLimiter):
+  POST /application-resubmissions { email, password, vehicleType? | osmId? | manualRestaurant? | openingHours? } (A7: only from
+  rejected, left-out fields copied from the last application, at most 3 → 201 { application { id, role, status, attemptNo,
+  maxAttempts } }; 409 CANNOT_REAPPLY { status } / APPLICATION_LIMIT { maxAttempts } / RESTAURANT_ALREADY_CLAIMED);
+  POST /account-deletions { email, password } (A10 for pending_approval / rejected) and DELETE /me { password } (A10 logged in;
+  wrong password → 403 WRONG_PASSWORD). Both: 204; active, pending_approval or rejected only (else 403 ACCOUNT_NOT_ACTIVE),
+  admins 403, an order in progress → 409 USER_HAS_ACTIVE_ORDERS. A rejected login's 403 details carry { status, reason }.
 - Sessions: POST /sessions (login), POST /sessions/refresh (cookie), DELETE /sessions/current
 - Password reset: POST /password-resets, POST /password-reset-confirmations
 - GET /me (auth)
@@ -109,7 +117,11 @@ Paths as Express sees them; the browser calls them through nginx with an `/api` 
 - 403: FORBIDDEN, ACCOUNT_NOT_ACTIVE, NO_RESTAURANT, BRAND_NOT_EDITABLE, NO_COURIER_PROFILE
 - 404: NOT_FOUND, USER_NOT_FOUND, RESTAURANT_NOT_FOUND, MENU_ITEM_NOT_FOUND, ADDRESS_NOT_FOUND, ORDER_NOT_FOUND, PLACE_NOT_FOUND,
   OFFER_NOT_FOUND, CANCEL_REQUEST_NOT_FOUND
-- 409 (M9): NO_COURIER_NEARBY, VERSION_CONFLICT, CANCEL_REQUEST_CLOSED, CUSTOMER_WAIT_NOT_OVER; (M9b) ROBOTS_UNAVAILABLE
+- M11 + lifecycle: 403 WRONG_PASSWORD · 404 APPLICATION_NOT_FOUND, INCIDENT_NOT_FOUND, SETTING_NOT_FOUND · 409 USER_NOT_READY,
+  APPLICATION_CLOSED, USER_STATUS_CHANGED, COURIER_ON_DELIVERY, USER_HAS_ACTIVE_ORDERS, INCIDENT_CLOSED, NOT_CAPTURE_FAILED,
+  CAPTURE_RETRY_PENDING, CANNOT_REAPPLY, APPLICATION_LIMIT
+- 409 (M9): NO_COURIER_NEARBY, VERSION_CONFLICT, CANCEL_REQUEST_CLOSED, CUSTOMER_WAIT_NOT_OVER; (M9b) ROBOTS_UNAVAILABLE;
+  (M10b) CHAT_NOT_AVAILABLE, CONVERSATION_CLOSED, NEW_MESSAGES · 404 (M10b) CONVERSATION_NOT_FOUND
 - 409: CONFLICT, CONSTRAINT_VIOLATION, REFERENCE_VIOLATION, EMAIL_TAKEN, REFRESH_IN_PROGRESS, RESTAURANT_ALREADY_CLAIMED,
   RESTAURANT_AUTO_PAUSED, RESTAURANT_UNAVAILABLE, RESTAURANT_CLOSED, ADDRESS_LIMIT, CART_EMPTY, CART_NO_ADDRESS,
   CART_OTHER_RESTAURANT, ITEM_UNAVAILABLE, PRICE_CHANGED, ORDER_NOT_PAYABLE, ORDER_NOT_CANCELLABLE,
@@ -121,7 +133,10 @@ Paths as Express sees them; the browser calls them through nginx with an `/api` 
 PORT (default 3000), DB_HOST, DB_PORT, DB_NAME, DB_NAME_TEST, DB_USER, DB_PASSWORD, JWT_SECRET (required),
 FRONTEND_URL (nginx address, http://localhost:8080 in dev), OSM_USER_AGENT, OSM_COUNTRIES, OSM_MIN_GAP_MS,
 OSRM_BASE_URL (default https://router.project-osrm.org), OSRM_MIN_GAP_MS, RATE_LIMIT_DISABLED, LOG_LEVEL, NODE_ENV,
-STRIPE_SECRET_KEY (required; must start with sk_test_ outside production), STRIPE_WEBHOOK_SECRET (required; whsec_ from `stripe listen`).
+STRIPE_SECRET_KEY (required; must start with sk_test_ outside production), STRIPE_WEBHOOK_SECRET (required; whsec_ from `stripe listen`),
+REDIS_URL (required by the API and the worker since M10a; redis://127.0.0.1:6379, the bitefetch-redis container from docker-compose.yml).
+Required at startup (src/config/requiredEnv.ts, imported first by server.ts and worker.ts; one message lists every missing
+name): DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET, FRONTEND_URL, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, REDIS_URL.
 
 # Current state
 
@@ -348,7 +363,163 @@ idle robots offline after robot_idle_offline_s; enum values in their own noTrans
 - DoD (the developer): no human courier online; API + worker + `npm run robots` + stripe listen;
   `npm run happy-path -- --mode robot` delivers and captures at the robot price.
 
+## Done: M10a Realtime (2026-11-27, code + 77 tests; browser check by the developer pending; M10b chat next)
+Decisions (2026-11-26, the developer chose Redis): Redis 7 in Docker (docker-compose.yml, container bitefetch-redis,
+127.0.0.1:6379, no persistence; dev.ps1 runs `docker compose up -d --wait redis`); the event SOURCE is Postgres triggers
+(pg_notify on channel bf_events, delivered only at COMMIT); ONE relay in the worker LISTENs and publishes with
+@socket.io/redis-emitter; every API instance delivers through @socket.io/redis-adapter. Events are nudges (pages refetch
+over HTTP) except courier.position. redis@4 pinned (adapter 8.3 / emitter 5.1 predate node-redis 5).
+- Migration 1794400000000_realtime-events: triggers orders_notify_event (AFTER UPDATE, WHEN status / dispatch_state /
+  courier_id / payment_status / payment_attempts / estimated_ready_at / estimated_delivery_at changed), order_offers
+  insert + status update, courier_positions (only while the courier has an active order; carries the position),
+  users status. Payload ids are text. Run migrate:up and migrate:test:up.
+- src/realtime/: redis.ts (connectRedis: fail fast at startup, retry forever later, 'error' listener; closeRedis),
+  rooms.ts (user:{id}, restaurant:{id}, order:{id}, admins), events.ts (typed event maps, copied in bitefetch-web),
+  socketServer.ts (createSocketServer on the API's HTTP server, path /socket.io; handshake: checkToken (access JWT in
+  handshake.auth.token, disconnect at token exp) + loadAccount (users.status active, owner restaurant ids); codes
+  UNAUTHENTICATED / ACCESS_TOKEN_EXPIRED / ACCOUNT_NOT_ACTIVE / INTERNAL_ERROR in err.message and err.data.code; auto rooms;
+  order.watch {orderId} with ack { ok } | { ok: false, code VALIDATION_ERROR | ORDER_NOT_FOUND | INTERNAL_ERROR } (customer:
+  own order, admin: any, others ORDER_NOT_FOUND); order.unwatch), eventRouting.ts (zod parseDbEvent, pure routeDbEvent:
+  order.new to restaurant on pending_payment → placed; order.updated to order/customer/couriers (+ restaurant once paid);
+  offer.created / offer.closed to the courier; courier.position to the order room; user not active → disconnectSockets),
+  eventRelay.ts (dedicated pg Client with LISTEN, reconnect with backoff, stats, stop()).
+- server.ts: createServer(app) → createSocketServer → listen; graceful shutdown (sockets + HTTP, Redis, pool; 10 s).
+  worker.ts: relay started after SELECT 1 and before the jobs, stopped after them, relay stats in the health log.
+  nginx dev.conf: location /api/socket.io/ with the WebSocket upgrade (map $connection_upgrade), proxy_read_timeout 60s.
+- Tests (77; helpers tests/helpers/realtime.ts: startRealtimeServer on a free port, accessToken with ttl/secret,
+  connect/refusalCode, watch, roomsOf via io.local, record/waitFor, listenDb with a fence notification for exact
+  "nothing else" checks): tests/unit/eventRouting (24), tests/integration/realtime/triggers (10: payment, accept,
+  decline, no-op and rollback silent, offers, positions only on a delivery, users), socketServer (31: every refusal code,
+  rooms per role, two tabs, leave on disconnect, token expiry → 'io server disconnect', order.watch access and bad
+  payloads, watch twice, no ack, unwatch, rooms lost on reconnect), endToEnd (12: the DoD path DB → relay → Redis →
+  client for orders, order.new only once paid, offers, positions only to watchers, suspension disconnects every tab,
+  junk notification skipped). Needs Redis; do not run them while the dev worker runs (pub/sub channels are global in Redis).
+- BUG found by the tests, FIXED in M10b (2026-11-27): checkToken started the token-expiry timer before loadAccount; a
+  handshake refused by loadAccount never connected, never fired 'disconnect', and the timer (up to 15 min) held the socket
+  and kept the process alive (Jest waited up to 15 min to exit). Now checkToken only keeps socket.data.tokenExpiresAt and
+  disconnectAtTokenExpiry starts the timer in the 'connection' handler.
+
+## Done: M10b Chat (2026-11-27, code + web + 78 new tests; written by Claude Code in one go at the developer's request, review together)
+Decisions: the design's bold Q1-Q7 (order chat active + 24 h then read-only; a customer reply reopens a resolved chat;
+HTTP POST + socket fan-out; email if unread 10 min; admin read-only order chats audited = M11; text only ≤ 2000; emit after
+commit + afterSeq gap fill). Email = printed with console.log like the activation links (no mail server yet).
+- Migration 1794500000000_chat-realtime: settings chat_order_window_s 86400, chat_support_close_after_s 604800,
+  chat_reply_email_after_s 600, chat_reply_email_every_s 3600; triggers messages_notify_insert (kind message: participants
+  + seq + senderRole, NEVER the body: pg_notify refuses > 8000 bytes and that would roll back the INSERT) and
+  conversations_notify_status. Run migrate:up and migrate:test:up.
+- conversationService: participantSql (customer: own; owner: order chats of their restaurant; admin: support chats, typed
+  $1 on purpose), getConversation (404 CONVERSATION_NOT_FOUND for outsiders), listConversations (newest first; staff only
+  threads with messages), startOrderConversation (own paid order, active or ended < window; existing chat always returned,
+  maybe read-only; else 409 CHAT_NOT_AVAILABLE), startSupportConversation (one live per customer, ON CONFLICT on the partial
+  unique index). View: id, type, status, orderId, orderCode, restaurant, lastSeq, lastMessageAt, lastReadSeq, unreadCount,
+  writable, createdAt.
+- messageService: sendMessage (users.status re-checked → 403 ACCOUNT_NOT_ACTIVE; conversation FOR UPDATE; a known clientMsgId
+  → 200 with the stored message, even after close; not writable → 409 CONVERSATION_CLOSED; seq = last_seq + 1 under the
+  lock; a customer writing in a resolved chat reopens it; the sender's read moves to its seq), listMessages(afterSeq, limit
+  ≤ 100) → { messages, lastSeq } (message: id, seq, kind, body, senderRole, mine, createdAt; sender ids never shown), markRead
+  (LEAST(seq, last_seq), GREATEST with the old one), resolveConversation (staff only else 403; seenSeq ≠ last_seq → 409
+  NEW_MESSAGES { lastSeq }; resolved again → 200; adds a system line "Marked as resolved").
+- chatSweeps: closeExpiredConversations (job chat-close 60 s: order chats past the window, support resolved > 7 days;
+  SKIP LOCKED) and sendReplyEmails (job chat-reply-email 60 s: a staff message unread by an active customer for 10 min, at
+  most one per conversation per hour via last_reply_email_at; prints "Reply email to …").
+- Routes: POST /orders/:id/conversation (customer router), POST /support/conversations (customer),
+  /conversations (customer, owner, admin; admins need a live session): GET /, GET /:id, GET /:id/messages,
+  POST /:id/messages { clientMsgId uuid, body 1-2000 trimmed } (201 / 200 replay; chatMessageLimiter 30/min per user),
+  POST /:id/read { seq }, POST /:id/resolve { seenSeq }. Couriers: 403.
+- Realtime: eventRouting kinds message → chat.message { conversationId, seq } and conversation → chat.updated
+  { conversationId, status }, both to user:{customer} + restaurant:{id} (order) or admins (support). events.ts updated.
+- Rate limits now in Redis (middleware/rateLimitStore.ts: RedisRateLimitStore, lazy client 'rate-limit', fixed window with
+  INCR + PEXPIRE NX; passOnStoreError so a Redis outage lets requests through; prefix RATE_LIMIT_PREFIX, default rl).
+  closeRateLimitStore in server.ts shutdown and in tests/helpers/setupDb afterAll. tests/helpers/env.ts sets a random
+  RATE_LIMIT_PREFIX per test file (fresh counters per file, like the old memory store).
+- Tests (78 new, helpers tests/helpers/chat.ts; resetAccountTables now deletes conversation_reads, messages, conversations
+  first): tests/integration/chat/startChat (15), messages (21: order, idempotent retry also concurrent, 20 parallel sends
+  gap-free, validation, 2000 emoji, outsider, suspended, read-only before the sweep, reopen, staff does not reopen, afterSeq
+  paging, rate limit 30/min per user), readsResolve (13: GREATEST also concurrent, clamp, per-admin reads, inbox counts,
+  resolve, NEW_MESSAGES, resolve vs message race ×5, double resolve, access), chatSweeps (9), chatRealtime (6: trigger
+  payloads without body, THE DoD: two sockets, ordering, unread after reconnect; who hears what; resolve events),
+  tests/unit/eventRouting (+5 chat). Changed: worker/jobList (two jobs), realtime/endToEnd (position race in the test).
+  155 tests in the new and touched files green; full `npm test` not run (the developer runs it, alone, dev worker stopped).
+- Web: see bitefetch-web/CLAUDE.md (ChatPanel, /chats, header Chats button, order page "Chat with the restaurant").
+
+## Done: M11 Admin tooling (2026-11-27, API + 39 tests; written by Claude Code in one go at the developer's request)
+All under /admin (requireAuth, admin, requireLiveSession). Every change sends the version seen → 409 VERSION_CONFLICT,
+and writes admin_audit_log in the same transaction (adminAudit.ts writeAudit).
+- Applications (adminApplicationService): GET /admin/applications?status (pending oldest first), GET /:id,
+  POST /:id/approve { version } (A5: user must be pending_approval else 409 USER_NOT_READY; owner → restaurants.owner_id +
+  opening_hours from the application, 409 RESTAURANT_ALREADY_CLAIMED; courier → courier_profiles offline), POST /:id/reject
+  { version, reason } (A6). Decided → 409 APPLICATION_CLOSED; unknown → 404 APPLICATION_NOT_FOUND.
+- Users (adminUserService): GET /admin/users?role&status&q, GET /:id, POST /:id/suspend { version, reason } (A8: refresh +
+  email tokens revoked, courier offline 'suspended' + pending offer declined in the same transaction, then dispatch kicked;
+  courier on a delivery → 409 COURIER_ON_DELIVERY), /reactivate { version } (A9), /delete { version, reason } (A11:
+  anonymize email/name/phone/password, delete addresses + cart, owner's restaurant loses owner and closes; active orders →
+  409 USER_HAS_ACTIVE_ORDERS). Admin accounts → 403; wrong status → 409 USER_STATUS_CHANGED.
+- Queues (adminQueueService): GET /admin/orders?status&code, GET /admin/incidents?state&type, POST /incidents/:id/resolve
+  { note } (409 INCIDENT_CLOSED), GET /admin/cancel-requests?status, POST /orders/:id/retry-capture { version } (the Parked
+  trap fixed: outbox payload attemptOffset = capture_attempts, so the Stripe key goes on at :4; paymentOutbox/capturePayment
+  take the offset; a later successful capture resolves the capture_failed incident; 409 NOT_CAPTURE_FAILED /
+  CAPTURE_RETRY_PENDING), GET /admin/couriers/live (idea #1: online couriers, position + stale, active order, pending offer).
+- Settings (adminSettingsService): GET /admin/settings (with editable/min/max), PUT /admin/settings/:key { value } (integer
+  in the key's range else 400 with details {min,max}; unknown 404 SETTING_NOT_FOUND; keys without a rule 403); clears the cache.
+- Also: POST /account-activations/resend { email } (always 202, M2 leftover), GET /osm/addresses/reverse?lat&lng (idea #3,
+  customers, cached by 4-decimal key, { place | null }, 502 OSM_UNAVAILABLE).
+- Tests: tests/integration/admin/{applications (10), users (10), queues (9 incl. an access sweep over every M11 route)},
+  catalog/osmReverse (5), auth/resendActivation (3). resetAccountTables deletes admin_audit_log first.
+  Note: auth/rateLimits timed out ONCE in a big mixed run (all 8 tests); green alone and with the whole auth folder. Watch it.
+- Web (M12, written in the same go, NOT checked in the browser): signup (3 roles, owner picks the OSM restaurant or types it
+  in + opening hours), activate / forgot / reset password pages, login messages per account status + resend, owner menu and
+  restaurant pages, courier page (GPS or test position every 3 s, online, offer countdown, pickup/deliver, problems), admin
+  pages (applications, users, orders + order detail actions, incidents, cancel requests, settings, fleet map), "Use my
+  location" on home and addresses (idea #3). See bitefetch-web/CLAUDE.md.
+
+## Done: finishing pass (2026-11-27, written by Claude Code at the developer's request; everything but M13/M14)
+- A7 reapply + A10 self-delete (see Endpoints): accountLifecycleService.ts; authService.checkCredentials (shared with login,
+  same answer for an unknown email and a wrong password); accountDeletion.ts (hasActiveOrders, revokeSessions,
+  setCourierOffline, anonymizeUser) shared with admin A11, which now also re-dispatches a given-back offer. Deleting withdraws a
+  pending application ('Withdrawn: account deleted'). hasActiveOrders locks the cart first: checkout locks the cart, so a
+  delete never misses an order a checkout is committing (race test ×5). BUG found by the developer's run, FIXED: the users
+  row was locked FOR UPDATE before the cart, and checkout's order INSERT needs KEY SHARE on that row (foreign key) while
+  holding the cart → deadlock, 500. Both lockAccount (A10) and adminUserService.lockUser (A11) now use FOR NO KEY UPDATE
+  (the M7 courier lesson); admin/users has the same race test ×5 (fails with 500 on the old lock).
+- Chat Q5: GET /admin/orders/:id/chat (adminChatService.readOrderChat): { conversation | null, messages (seq, kind, body,
+  senderRole, createdAt; no ids), truncated } (newest 500), one admin_audit_log row 'order_chat.read' per read, in the same
+  transaction. Admins still cannot open or write order chats through /conversations.
+- Signup limit on owners and couriers too (one shared counter). Startup env check (src/config/env.ts + requiredEnv.ts).
+- M1: tests/integration/db/orderConstraints.test.ts (16); scripts/migrationRoundTrip.ts (`npm run migrate:roundtrip`:
+  throwaway <DB_NAME>_roundtrip, up → fingerprint → down to empty → up → same fingerprint → drop). It found a down bug in
+  migration 1 (set_updated_at dropped twice), fixed with ifExists.
+- Tests (43 new: +1 admin/users delete vs checkout race; auth/accountLifecycle 18, admin/orderChat 4, db/orderConstraints 16, unit/requiredEnv 4, +1 assertion block in
+  auth/rateLimits); changed: auth/login (rejected details carry reason). Re-ran login, rateLimits, signup, admin/users: green.
+  Full `npm test` green 2026-11-27 (the developer, after the deadlock fix).
+- Web: see bitefetch-web/CLAUDE.md (Reapply and Delete account pages, login links, header Account, admin read-only chat, RoleGate).
+- Decided: the courier position input stays HTTP PUT (one validated write path for the page, simulator and robots).
+- Left in M0 (design repo, the developer): diagram fixes F1-F8 (no list of them in this repo) and the design-v1 tag.
+
+## Done: OSM import (2026-11-27, written by Claude Code at the developer's request; data, not a milestone)
+- `npm run osm:fetch` (scripts/osm/fetchRestaurants.ts): ONE Overpass request for every named amenity=restaurant|fast_food|cafe
+  in Romania (or `-- --bbox s,w,n,e`) → data/osm/restaurants-ro.json (git-ignored; places + ODbL attribution). Refuses a partial
+  answer (Overpass remark). Cluj centre box 2026-11-27: 538 places in 43 s.
+- `npm run osm:import` (scripts/osm/importRestaurants.ts; never calls OSM; safe to re-run): restaurants by osm_id, inserted
+  WITHOUT an owner (claimable at owner signup, invisible to customers: browse needs owner_id); unclaimed ones refreshed from OSM,
+  claimed ones never touched. Brand tag on 2+ places (or an existing chain) → one chain brand, else a private brand per place
+  (same rule as restaurantImportService). Every PRIVATE brand of the import without menu items gets a generated starter menu
+  (scripts/osm/lib/menuTemplates.ts: 12 cuisine templates, fictional dishes, EUR prices 90-115% by a stable hash, images
+  /menu-images/<name>.svg). Chains get NO generated menu (fixed 2026-11-27): their menu is admin-managed (owners get 403
+  BRAND_NOT_EDITABLE) and there is no admin menu editor yet, so a made-up chain menu could never be corrected; a claimed chain
+  location shows an empty menu until then (future-ideas #4). Production: `NODE_ENV=production` → no demo owners (asking
+  for them is refused), restaurants unowned + private starter menus (checked on a throwaway DB). Existing items without an image get one guessed from the name (the seed menus too). Demo (default
+  30, `--demo-count N`, `--demo-center lat,lng`, `--demo-radius-km`; 0 and refused with NODE_ENV=production): unclaimed
+  INDEPENDENT places near Cluj (no chain, no OSM brand tag) get demo-owner-node-<id>@bitefetch.local (Password123!) and hours
+  08:00-23:59 every day, mixed by cuisine. Their orders need that owner to accept on /owner/orders. Also --no-menus, --database, --file.
+- OSM opening_hours → our JSON (scripts/osm/lib/openingHours.ts): the common subset (24/7, day lists, several ranges, off, PH
+  skipped, past midnight cut at 23:59); anything else → null (owner sets hours on claim). About half of Cluj parses.
+- menuItemSchema.imageUrl: an https URL OR /menu-images/<name>.svg (the web serves these from bitefetch-web/public/menu-images).
+- Tests: tests/unit/osmImport.test.ts (43), ownerMenu +3 (built-in image accepted, /etc/passwd and ../ refused). Checked end to
+  end on a throwaway database (fetch Cluj box, migrate, seed, import twice: second run adds nothing).
+
 ## Next
+After the finishing pass (2026-11-27): the developer reviews (docs/review/review-list.md), checks every screen in the browser,
+(full `npm test` green 2026-11-27). Then M13 and M14. Older notes below.
 Done 2026-11-24: migrate:up on the dev DB, happy-path passed with the changed script, full `npm test` green (D2).
 An unhappy-paths script against real Stripe was considered and skipped (flows checked by hand in M5, covered by the
 tests; the Playwright e2e in M13 covers them through the UI). Ideas #2 robot couriers and #3 "use my location" are in
@@ -366,13 +537,7 @@ dispatch (the 2 s timer picks it up); the S4 sweep does not kick dispatch either
 equals the offer's expires_at, so the next tick searches it); admin retry-capture (flow 6) is M11 (see Parked).
 
 ## Parked
-- Admin approve (M11) must copy openingHours from application details into the restaurant.
 - Retention jobs for osm_search_cache / route_cache (M13).
-- M11 retry-capture trap: the Stripe key is `order:{id}:capture:{attempt}` with the attempt from the OUTBOX ROW, so a new
-  outbox row for a manual retry restarts at :1 and Stripe replays the old (failed) result. The retry must continue from
-  orders.capture_attempts (:4, ...).
 - browseService.listNearbyRestaurants uses 111.32 km per degree for its box (about 11 m too small at 10 km); courierSearch
   uses 111 000 m on purpose. Harmless, align when touched.
 - Dockerfile CMD is `node src/server.js`; the build output is `dist/src/server.js` (fix in M14).
-- Admin fleet map (all online couriers): an idea, docs/design/notes/future-ideas.md #1.
-- Web: owner/courier/admin home page still shows the customer "Order food" section; replace with role dashboards (M6/M12).

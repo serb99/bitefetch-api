@@ -7,7 +7,7 @@ import {
     passAcceptDeadline, incidents, historyWithReason,
 } from '../../helpers/restaurantOrders';
 
-// T8: the worker's 5 s 'accept-timeout' job (jobs/jobList.ts) calls rejectTimedOutOrders(). No timer runs in tests,
+// The worker's 5 s 'accept-timeout' job (jobs/jobList.ts) calls rejectTimedOutOrders(). No timer runs in tests,
 // so the sweep is called directly, like the expiry sweep in payments/expiry.test.ts.
 
 const DAY = 24 * 60 * 60_000;
@@ -40,7 +40,7 @@ describe('T8: placed order not answered in time', () => {
     it('leaves orders whose deadline is still ahead, and orders that are no longer placed', async () => {
         const waiting = await placedOrder();
         const accepted = await acceptedOrder();
-        await passAcceptDeadline(accepted.orderId); // accept_deadline stays set after T6
+        await passAcceptDeadline(accepted.orderId); // accept_deadline stays set after the timeout
 
         expect(await rejectTimedOutOrders()).toBe(0);
 

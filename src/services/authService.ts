@@ -24,18 +24,34 @@ interface Session {
 const invalidRefreshToken = () => new AppError(401, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token');
 const refreshRace = () => new AppError(409, 'REFRESH_IN_PROGRESS', 'Token was just refreshed, retry');
 
-async function loginUser(input: LoginInput): Promise<AuthenticatedUser>{
-    const result = await pool.query(`SELECT id, role, status, password_hash from users
-        WHERE lower(email) = $1`, [input.email]);
+type CheckedUser = { id: string; role: AuthenticatedUser['role']; status: string; statusReason: string | null };
+
+// Email + password → the user, whatever their status (the caller decides what the status allows).
+// Used by login and by the two account actions that people who cannot log in must still reach with their
+// password: reapply (rejected) and self-delete (pending_approval / rejected). Same answer and about the
+// same time for an unknown email and a wrong password.
+async function checkCredentials(email: string, password: string): Promise<CheckedUser> {
+    const result = await pool.query(`SELECT id::text AS id, role, status, status_reason, password_hash from users
+        WHERE lower(email) = lower($1)`, [email]);
     const user = result.rows[0];
     const hash = user?.password_hash ?? DUMMY_HASH;
-    const passwordOk = await bcrypt.compare(input.password, hash);
+    // '!deleted' is not a bcrypt hash: compare() answers false, it does not throw
+    const passwordOk = await bcrypt.compare(password, hash);
 
     if (!user || !passwordOk) {
         throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
     }
+    return { id: user.id, role: user.role, status: user.status, statusReason: user.status_reason };
+}
+
+async function loginUser(input: LoginInput): Promise<AuthenticatedUser>{
+    const user = await checkCredentials(input.email, input.password);
     if (user.status !== 'active') {
-        throw new AppError(403, 'ACCOUNT_NOT_ACTIVE', 'Account is not active', { status: user.status });
+        // A rejected owner or courier sees why (only after the right password), so they can fix it and reapply
+        const details = user.status === 'rejected'
+            ? { status: user.status, reason: user.statusReason }
+            : { status: user.status };
+        throw new AppError(403, 'ACCOUNT_NOT_ACTIVE', 'Account is not active', details);
     }
 
     return { id: user.id, role: user.role };
@@ -126,4 +142,5 @@ async function endSession(rawToken: string): Promise<void>{
     );
 }
 
-export { loginUser, startSession, rotateSession, endSession };
+export { loginUser, checkCredentials, startSession, rotateSession, endSession };
+export type { CheckedUser };

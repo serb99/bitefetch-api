@@ -8,7 +8,7 @@ import {
     declineOffer, passOfferDeadline, makeSearchDue, dispatchRow,
 } from '../../helpers/dispatch';
 
-// M7 S2: which courier gets the offer (src/services/courierSearch.ts).
+// Which courier gets the offer (src/services/courierSearch.ts).
 // The restaurant of readyOrder() is at BRASOV, so a courier's distance is measured from there.
 
 beforeEach(() => {

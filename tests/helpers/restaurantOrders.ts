@@ -5,7 +5,7 @@ import { createUser } from './users';
 import { bearer } from './catalog';
 import { TOTAL, authorize, orderRow } from './payments';
 
-// M6: restaurant order handling (T6 accept, T7 reject, T8 timeout, T9 customer cancel, T10 ready, T11 owner cancel).
+// Restaurant order handling (accept, reject, timeout, customer cancel, ready, owner cancel).
 // Every helper here assumes the caller has called mockRoute(3001) (OSRM), like the payment tests.
 
 type Shop = Awaited<ReturnType<typeof createShop>>;
@@ -160,7 +160,7 @@ async function incidents(restaurantId: string): Promise<IncidentRow[]> {
     return rows;
 }
 
-// A courier who is still deciding on this order (M7 creates these; here they are inserted directly).
+// A courier who is still deciding on this order (dispatch creates these; here they are inserted directly).
 async function pendingOffer(orderId: string): Promise<string> {
     const courier = await createUser({ role: 'courier' });
     const { rows } = await pool.query(

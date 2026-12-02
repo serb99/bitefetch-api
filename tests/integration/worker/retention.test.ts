@@ -2,7 +2,7 @@ import { pool } from '../../helpers/db';
 import { createUser } from '../../helpers/users';
 import { runRetention } from '../../../src/services/retention';
 
-// M8 retention: the worker calls run_retention() (SQL, constraints.sql §12) once an hour.
+// Retention: the worker calls run_retention() (SQL, constraints.sql §12) once an hour.
 // Only a few of its rules are checked here: the job's part is calling it and adding up what it deleted.
 
 async function outboxRowProcessedDaysAgo(days: number): Promise<string> {

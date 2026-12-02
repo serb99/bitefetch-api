@@ -81,6 +81,14 @@ describe('POST /owner/menu-items', () => {
         expect(res.body).toMatchObject({ name: 'Soup', image_url: 'https://images.unsplash.com/photo-1' });
     });
 
+    it('accepts one of the generic images the web serves (OSM import)', async () => {
+        const res = await api().post('/owner/menu-items').set(ctx.headers)
+            .send({ name: 'Soup', priceMinor: 700, imageUrl: '/menu-images/soup.svg' });
+
+        expect(res.status).toBe(201);
+        expect(res.body).toMatchObject({ image_url: '/menu-images/soup.svg' });
+    });
+
     it.each([
         ['a price in euros with decimals', { priceMinor: 12.5 }, 'priceMinor'],
         ['a price as a string', { priceMinor: '1250' }, 'priceMinor'],
@@ -88,6 +96,8 @@ describe('POST /owner/menu-items', () => {
         ['a price over 1000 EUR', { priceMinor: 100_001 }, 'priceMinor'],
         ['an empty name', { name: '   ' }, 'name'],
         ['an http image URL', { imageUrl: 'http://example.com/a.jpg' }, 'imageUrl'],
+        ['a local path outside /menu-images', { imageUrl: '/etc/passwd' }, 'imageUrl'],
+        ['a /menu-images path that is not a plain name', { imageUrl: '/menu-images/../x.svg' }, 'imageUrl'],
         ['an unknown field', { brandId: '1' }, ''],
         ['isActive on create', { isActive: false }, ''],
     ])('rejects %s with 400', async (_case, override, field) => {

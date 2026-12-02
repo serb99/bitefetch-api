@@ -14,6 +14,7 @@ import { validate } from '../middleware/validate';
 import { checkoutBodySchema } from '../schemas/checkoutSchema';
 import { cancelOrderSchema } from '../schemas/orderSchema';
 import { validateIdParam } from '../middleware/validateIdParam';
+import { startOrderChatHandler } from '../controllers/chatController';
 
 const router = Router();
 
@@ -24,6 +25,9 @@ router.get('/', listOrdersHandler);
 router.get('/:id', validateIdParam, getOrderHandler);
 router.get('/:id/payment', validateIdParam, getOrderPaymentHandler);
 router.post('/:id/cancel', validateIdParam, validate(cancelOrderSchema), cancelOrderHandler);
+
+// Start (or get) the order chat with the restaurant
+router.post('/:id/conversation', validateIdParam, startOrderChatHandler);
 
 router.get('/:id/tracking', validateIdParam, getOrderTrackingHandler);
 router.get('/:id/route', validateIdParam, getOrderRouteHandler);

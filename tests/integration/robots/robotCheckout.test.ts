@@ -5,8 +5,8 @@ import { setSetting, restoreSettings } from '../../helpers/worker';
 import { checkoutAs, fillCart, orderMode } from '../../helpers/robots';
 import { BRASOV } from '../../helpers/catalog';
 
-// M9b: the cart shows both prices, checkout charges the chosen one, robots only with a Stripe test key,
-// and the T1 "human courier nearby" guard only for human orders.
+// The cart shows both prices, checkout charges the chosen one, robots only with a Stripe test key,
+// and the "human courier nearby" guard only for human orders.
 // 2 x Pizza = 1600. At 1500 m: human 150 (total 1750), sidewalk robot 75 (1675).
 // At 3001 m: human 190 (1790), robot car 133 (1733).
 

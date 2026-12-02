@@ -1,6 +1,6 @@
 import { startJob, type Job } from '../../src/jobs/jobRunner';
 
-// M8 job runner: a setTimeout chain. First pass at once, the next one `everyMs` after the previous one ENDED,
+// Job runner: a setTimeout chain. First pass at once, the next one `everyMs` after the previous one ENDED,
 // never two passes of the same job at once, a failed pass never stops the job, stop() waits for a running pass.
 // Fake timers (Date included), so "a pass that takes 3 s" takes 3 fake seconds.
 

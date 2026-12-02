@@ -115,5 +115,46 @@ async function searchNominatim(kind: SearchKind, text: string): Promise<OsmPlace
     return wanted.slice(0, 10).map(toPlace);
 }
 
-export { searchNominatim, COUNTRIES };
+const NOMINATIM_REVERSE_URL = 'https://nominatim.openstreetmap.org/reverse';
+
+// Future idea #3 "Use my location": the street address at a point (zoom 18 = a building / street level).
+// null when Nominatim knows no address there (the sea, a field): its answer is then { error: "Unable to geocode" }.
+async function reverseNominatim(lat: number, lng: number): Promise<OsmPlace | null> {
+    const params = new URLSearchParams({
+        lat: String(lat),
+        lon: String(lng),
+        format: 'jsonv2',
+        addressdetails: '1',
+        zoom: '18',
+        'accept-language': 'ro,en',
+    });
+
+    let res: Response;
+    try {
+        res = await throttled(() =>
+            fetch(`${NOMINATIM_REVERSE_URL}?${params}`, {
+                headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+                signal: AbortSignal.timeout(5000),
+            }),
+        );
+    } catch {
+        throw osmUnavailable();
+    }
+    if (!res.ok) {
+        throw osmUnavailable();
+    }
+
+    let body: NominatimResult & { error?: string };
+    try {
+        body = (await res.json()) as NominatimResult & { error?: string };
+    } catch {
+        throw osmUnavailable();
+    }
+    if (!body || body.error || body.lat === undefined) {
+        return null;
+    }
+    return toPlace(body);
+}
+
+export { searchNominatim, reverseNominatim, COUNTRIES };
 export type { OsmPlace, SearchKind };

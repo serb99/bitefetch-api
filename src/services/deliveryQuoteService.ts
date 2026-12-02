@@ -5,7 +5,7 @@ import { deliveryFeeMinor, discountedFeeMinor } from '../utils/deliveryFee';
 import { deliveryEtaSeconds, robotVehicleFor, type RobotVehicle } from '../utils/deliveryEta';
 import type { Point } from './osrmClient';
 
-// The human courier quote (unchanged since M4: the cart's `delivery` and the checkout fee)
+// The human courier quote (unchanged: the cart's `delivery` and the checkout fee)
 type DeliveryQuote = { distanceM: number; durationS: number; feeMinor: number };
 
 // The robot quote. etaS: the robot's own time (a sidewalk robot is much slower than the car durationS)

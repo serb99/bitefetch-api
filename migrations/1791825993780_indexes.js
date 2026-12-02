@@ -18,20 +18,20 @@ exports.up = (pgm) => {
 -- unique email, case-insensitive (also declared in schema.dbml)
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uq ON users (lower(email));
 
--- A4: purge accounts never activated within 7 days
+-- Purge accounts never activated within 7 days
 CREATE INDEX IF NOT EXISTS users_pending_activation_idx
   ON users (created_at) WHERE status = 'pending_activation';
 
--- one pending application per user (A1, A7)
+-- one pending application per user
 CREATE UNIQUE INDEX IF NOT EXISTS applications_one_pending_uq
   ON applications (user_id) WHERE status = 'pending';
 
--- resend (N7) invalidates the user's live tokens of the same type
+-- resend invalidates the user's live tokens of the same type
 CREATE INDEX IF NOT EXISTS email_tokens_live_idx
   ON email_tokens (user_id, type) WHERE used_at IS NULL AND revoked_at IS NULL;
 CREATE INDEX IF NOT EXISTS email_tokens_expires_idx ON email_tokens (expires_at);
 
--- revoke all live refresh tokens of a user (password reset, A8, A10, A11)
+-- revoke all live refresh tokens of a user (password reset)
 CREATE INDEX IF NOT EXISTS refresh_tokens_live_user_idx
   ON refresh_tokens (user_id) WHERE revoked_at IS NULL;
 CREATE INDEX IF NOT EXISTS refresh_tokens_expires_idx ON refresh_tokens (expires_at);
@@ -66,24 +66,24 @@ CREATE INDEX IF NOT EXISTS orders_active_customer_idx
 -- (active per courier is served by orders_one_active_per_courier_uq)
 
 -- sweeper indexes: each one only holds the rows its sweeper can pick
-CREATE INDEX IF NOT EXISTS orders_payment_expires_idx          -- T4
+CREATE INDEX IF NOT EXISTS orders_payment_expires_idx          -- payment expiry sweep
   ON orders (payment_expires_at) WHERE status = 'pending_payment';
-CREATE INDEX IF NOT EXISTS orders_reconcile_idx                -- T3/T4 reconciliation after 2 min
+CREATE INDEX IF NOT EXISTS orders_reconcile_idx                -- payment reconciliation after 2 min
   ON orders (created_at) WHERE status = 'pending_payment' AND stripe_payment_intent_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS orders_accept_deadline_idx          -- T8
+CREATE INDEX IF NOT EXISTS orders_accept_deadline_idx          -- accept timeout sweep
   ON orders (accept_deadline) WHERE status = 'placed';
-CREATE INDEX IF NOT EXISTS orders_dispatch_after_idx           -- S1
+CREATE INDEX IF NOT EXISTS orders_dispatch_after_idx           -- dispatch start
   ON orders (dispatch_after)
   WHERE status IN ('accepted', 'ready_for_pickup') AND dispatch_state = 'not_started';
-CREATE INDEX IF NOT EXISTS orders_next_search_idx              -- S2 backoff, S9
+CREATE INDEX IF NOT EXISTS orders_next_search_idx              -- courier search backoff and second round
   ON orders (next_search_at)
   WHERE status IN ('accepted', 'ready_for_pickup') AND dispatch_state IN ('searching', 'no_courier');
-CREATE INDEX IF NOT EXISTS orders_dispatch_deadline_idx        -- S6
+CREATE INDEX IF NOT EXISTS orders_dispatch_deadline_idx        -- dispatch deadline (no_courier)
   ON orders (dispatch_deadline)
   WHERE status IN ('accepted', 'ready_for_pickup') AND dispatch_state = 'searching';
-CREATE INDEX IF NOT EXISTS orders_kitchen_late_idx             -- R4
+CREATE INDEX IF NOT EXISTS orders_kitchen_late_idx             -- kitchen_late incident sweep
   ON orders (estimated_ready_at) WHERE status = 'accepted';
-CREATE INDEX IF NOT EXISTS orders_delivery_overdue_idx         -- R7
+CREATE INDEX IF NOT EXISTS orders_delivery_overdue_idx         -- delivery_overdue incident sweep
   ON orders (estimated_delivery_at) WHERE status = 'picked_up';
 CREATE INDEX IF NOT EXISTS orders_capture_failed_idx           -- flow 6 admin list
   ON orders (delivered_at) WHERE payment_status = 'capture_failed';
@@ -98,11 +98,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS order_offers_one_pending_per_order_uq
 CREATE UNIQUE INDEX IF NOT EXISTS order_offers_one_pending_per_courier_uq
   ON order_offers (courier_id) WHERE status = 'pending';
 
--- S4 expiry sweep
+-- Expiry sweep
 CREATE INDEX IF NOT EXISTS order_offers_pending_expiry_idx
   ON order_offers (expires_at) WHERE status = 'pending';
 
--- online couriers (candidate list, R10 no-position sweeper)
+-- online couriers (candidate list, no-position sweeper)
 CREATE INDEX IF NOT EXISTS courier_profiles_online_idx
   ON courier_profiles (user_id) WHERE availability = 'online';
 
@@ -113,7 +113,7 @@ CREATE INDEX IF NOT EXISTS courier_positions_received_idx ON courier_positions (
 -- positions are rewritten every ~3 s: leave room in each page for HOT updates
 ALTER TABLE courier_positions SET (fillfactor = 50);
 
--- T14: one pending cancellation request per order
+-- One pending cancellation request per order
 CREATE UNIQUE INDEX IF NOT EXISTS order_cancel_requests_one_pending_uq
   ON order_cancel_requests (order_id) WHERE status = 'pending';
 
@@ -143,11 +143,11 @@ ALTER TABLE outbox SET (autovacuum_vacuum_scale_factor = 0.02, autovacuum_analyz
 CREATE UNIQUE INDEX IF NOT EXISTS conversations_one_order_chat_uq
   ON conversations (order_id) WHERE type = 'order';
 
--- one live support chat per customer (open or resolved: a customer reply reopens it, C4)
+-- one live support chat per customer (open or resolved: a customer reply reopens it)
 CREATE UNIQUE INDEX IF NOT EXISTS conversations_one_support_chat_uq
   ON conversations (customer_id) WHERE type = 'support' AND status <> 'closed';
 
--- C5 close sweep and unread-reply emails
+-- Close sweep and unread-reply emails
 CREATE INDEX IF NOT EXISTS conversations_not_closed_idx
   ON conversations (type, status) WHERE status <> 'closed';
 `);

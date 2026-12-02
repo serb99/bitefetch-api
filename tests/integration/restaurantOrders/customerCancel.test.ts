@@ -5,8 +5,8 @@ import {
     placedOrder, acceptedOrder, customerCancel, ready, kitchenRow, historyWithReason,
 } from '../../helpers/restaurantOrders';
 
-// T9: POST /orders/:id/cancel while placed (paid, the restaurant has not answered yet).
-// T5 (while pending_payment) is in payments/cancel.test.ts.
+// POST /orders/:id/cancel while placed (paid, the restaurant has not answered yet).
+// The cancel while pending_payment is in payments/cancel.test.ts.
 
 beforeEach(() => {
     mockRoute(3001);

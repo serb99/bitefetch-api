@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const checkoutBodySchema = z
         .object({
             expectedTotalMinor: z.number().int().min(0),
-            // M9b: who delivers. Optional so every caller from before M9b keeps getting a human courier.
+            // Who delivers. Optional so every caller from before keeps getting a human courier.
             deliveryMode: z.enum(['human', 'robot']).default('human'),
         })
     .strict();

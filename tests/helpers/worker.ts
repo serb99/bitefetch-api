@@ -1,7 +1,7 @@
 import { pool } from './db';
 import { clearSettingsCache } from '../../src/services/settingsService';
 
-// M8: the worker process and its sweepers (reconciliation, auto-offline, retention, settings cache).
+// The worker process and its sweepers (reconciliation, auto-offline, retention, settings cache).
 
 // platform_settings is NOT reset between tests (resetAccountTables keeps the seeded values), so a test that
 // changes a setting must put it back: setSetting remembers the original, restoreSettings (afterEach) restores it.

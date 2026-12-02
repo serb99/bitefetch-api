@@ -11,7 +11,7 @@ import { dispatchDueOrders } from '../../../src/services/dispatchService';
 import { expireTimedOutOffers } from '../../../src/services/offerTimeout';
 import { startRobotsForDueOrders, setIdleRobotsOffline } from '../../../src/services/robotDispatch';
 
-// M9b: human orders only ever go to humans and robot orders only to robots (of the vehicle they were priced for);
+// Human orders only ever go to humans and robot orders only to robots (of the vehicle they were priced for);
 // the worker starts one robot per robot order and parks idle robots.
 // mockRoute(1500) → a sidewalk robot order; mockRoute(3001) → a robot car order. The shop is at BRASOV.
 
@@ -20,7 +20,7 @@ function garageRobot(vehicle: 'robot' | 'robot_car' = 'robot') {
     return createCourier({ vehicle, online: false, at: null });
 }
 
-// S1 claims the ready order (→ searching) and searches once; with no robot online nobody is offered
+// Claims the ready order (→ searching) and searches once; with no robot online nobody is offered
 async function searchingRobotOrder(shop?: Awaited<ReturnType<typeof createShop>>) {
     const order = await readyRobotOrderAt(shop ?? (await createShop()));
     await dispatchDueOrders();

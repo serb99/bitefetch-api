@@ -8,7 +8,7 @@ import {
     profileRow, readyOrder, setOnline, setPosition, type Courier,
 } from '../../helpers/dispatch';
 
-// M8 auto-offline (R10): an online, active courier without a position for courier_no_position_offline_s goes
+// Auto-offline: an online, active courier without a position for courier_no_position_offline_s goes
 // offline ('no_position') and gives back a pending offer. A courier with an active delivery is never touched.
 
 let offlineAfterS: number;

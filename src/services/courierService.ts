@@ -9,7 +9,7 @@ import { dispatchOrderNow, dispatchWaitingOrdersNear } from './dispatchService';
 import type { VehicleType } from '../utils/deliveryEta';
 
 type CourierState = {
-    vehicleType: VehicleType;   // M9b: also robot / robot_car for the robot accounts
+    vehicleType: VehicleType;   // Also robot / robot_car for the robot accounts
     availability: 'online' | 'offline';
     offlineReason: 'manual' | 'missed_offers' | 'no_position' | 'suspended' | null;
     wentOnlineAt: Date | null;

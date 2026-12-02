@@ -21,8 +21,8 @@ type DispatchOrder = {
     round: number;
     restaurantLat: number;
     restaurantLng: number;
-    deliveryMode: DeliveryMode;     // M9b: who may get it
-    deliveryDistanceM: number;      // M9b: picks the robot vehicle (sidewalk or car)
+    deliveryMode: DeliveryMode;     // Who may get it
+    deliveryDistanceM: number;      // Picks the robot vehicle (sidewalk or car)
 };
 
 // The order's columns every claim reads (both claims return the same shape)
@@ -33,7 +33,7 @@ const ORDER_COLUMNS = `
     o.delivery_mode AS "deliveryMode",
     o.delivery_distance_m AS "deliveryDistanceM"`;
 
-// M9b: null for a human order (humans only). For a robot order the same rule as the checkout quote,
+// Null for a human order (humans only). For a robot order the same rule as the checkout quote,
 // so the robot that comes is the one whose price the customer paid.
 function robotVehicleOf(order: DispatchOrder, settings: DispatchSettings): RobotVehicle | null {
     return order.deliveryMode === 'robot' ? robotVehicleFor(order.deliveryDistanceM, settings.robot_max_distance_m) : null;
@@ -276,7 +276,7 @@ async function dispatchOrderNow(orderId: string): Promise<void> {
 }
 
 // The kick when a courier becomes available: the oldest waiting orders around them stop sleeping.
-// M9b: only orders of the courier's kind (a free robot never wakes human orders, and the reverse).
+// Only orders of the courier's kind (a free robot never wakes human orders, and the reverse).
 // The vehicle is not matched here: a robot of the wrong vehicle only causes a search that finds nobody.
 async function dispatchWaitingOrdersNear(courierId: string): Promise<void> {
     try {
